@@ -1,0 +1,15 @@
+{
+  "items": [
+    {"id": "vidAAA11111", "snippet": {"publishedAt": "2026-12-13T00:00:00Z", "channelId": "UCaaa",
+      "title": "Claude just changed coding forever", "channelTitle": "AI Shorts"},
+     "statistics": {"viewCount": "400000", "likeCount": "21000", "commentCount": "900"},
+     "contentDetails": {"duration": "PT58S"}},
+    {"id": "vidBBB22222", "snippet": {"publishedAt": "2026-12-12T12:00:00Z", "channelId": "UCbbb",
+      "title": "10 ChatGPT tricks", "channelTitle": "Tips"},
+     "statistics": {"viewCount": "90000"},
+     "contentDetails": {"duration": "PT1M2S"}},
+    {"id": "vidCCC33333", "snippet": {"publishedAt": "2026-12-12T12:00:00Z", "channelId": "UCbbb",
+      "title": "Broken stats"},
+     "statistics": {"viewCount": "lots"}}
+  ]
+}

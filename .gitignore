@@ -1,0 +1,3 @@
+__pycache__/
+.pytest_cache/
+vault/분석/_private/

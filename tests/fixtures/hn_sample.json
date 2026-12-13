@@ -1,0 +1,12 @@
+{
+  "hits": [
+    {"objectID": "46100001", "title": "Claude 5 can now run your terminal", "url": "https://www.anthropic.com/news/example",
+     "author": "alice", "points": 640, "num_comments": 312, "created_at_i": 1797120000},
+    {"objectID": "46100002", "title": "Show HN: I built a GPT agent for spreadsheets", "url": null,
+     "author": "bob", "points": 150, "num_comments": 40, "created_at_i": 1797130800},
+    {"objectID": "46100003", "title": "The history of the Rust borrow checker", "url": "https://example.com/rust",
+     "author": "carol", "points": 900, "num_comments": 200, "created_at_i": 1797120000},
+    {"objectID": "46100004", "title": null, "points": 300, "created_at_i": 1797120000},
+    {"objectID": "46100005", "title": "Gemini 3 benchmarks", "points": "many", "created_at_i": 1797120000}
+  ]
+}
