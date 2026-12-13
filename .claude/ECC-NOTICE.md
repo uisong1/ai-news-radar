@@ -1,25 +1,32 @@
-# Everything Claude Code에서 가져온 파일
+# Everything Claude Code(ECC) 전체 설치
 
-원본: https://github.com/affaan-m/everything-claude-code (v2.2.3, 커밋 `4adeee6`)
+원본: https://github.com/affaan-m/everything-claude-code — v2.2.3, 커밋 `4adeee6` (2026-12-13 기준 최신 태그·main)
 라이선스: MIT, Copyright (c) 2026 Affaan Mustafa — 전문은 [ECC-LICENSE](ECC-LICENSE)
 
-아래 파일은 원본을 수정 없이 복사했다.
+## 설치 방법
 
-| 이 레포 경로 | 원본 경로 |
-|---|---|
-| `rules/ecc/common/coding-style.md` | `rules/common/coding-style.md` |
-| `rules/ecc/common/git-workflow.md` | `rules/common/git-workflow.md` |
-| `rules/ecc/python/*.md` (coding-style, patterns, security, testing) | `rules/python/` |
-| `agents/python-reviewer.md` | `agents/python-reviewer.md` |
-| `skills/python-patterns/` | `skills/python-patterns/` |
-| `skills/python-testing/` | `skills/python-testing/` |
+ECC 공식 설치기로 `full` 프로필을 이 레포에 설치했다.
 
-`rules/project.md`는 이 프로젝트용으로 새로 쓴 파일이며 ECC 규칙보다 우선한다.
+```bash
+git clone https://github.com/affaan-m/everything-claude-code.git ecc
+cd ecc && npm install --ignore-scripts
+cd <이 레포> && node <ecc>/scripts/install-apply.js --target claude-project --profile full --enable-hooks
+```
 
-## 일부러 뺀 것
+- 에이전트 72, 명령 99, 스킬 328, 규칙 122(언어별 규칙은 해당 파일을 다룰 때만 적용), 훅 29개(`.claude/settings.json`), 훅 실행 스크립트(`.claude/scripts/`)
+- 설치 상태(업데이트·제거용): `.claude/ecc/install-state.json`
+- 빠진 것: `hermes-hooks`(설치기가 claude-project 대상에선 건너뜀). `mcp-configs/`는 참고용 파일만 있고 MCP 서버는 켜지지 않는다.
 
-- hooks (Node.js 스크립트 필요), commands, MCP 설정, 설치 스크립트
-- 다른 언어·프레임워크 규칙과 나머지 에이전트·스킬 (300개 이상)
-- `rules/common/agents.md`, `development-workflow.md`, `code-review.md`: 서브에이전트를 자동으로 여러 개 띄우게 해서 토큰 비용이 큼
-- `rules/common/testing.md`, `security.md`, `patterns.md`: 커버리지 80%·E2E 필수, CSRF·레이트리밋 등 웹 서비스 기준이라 작은 스크립트에 과함
-- `rules/python/fastapi.md`, `hooks.md`: 해당 없음
+## 설치 후 손본 것
+
+1. 훅 명령의 ECC 위치를 설치한 컴퓨터의 절대 경로 대신 `$CLAUDE_PROJECT_DIR/.claude`로 바꿨다. 클라우드 세션과 맥 어디서 열어도 동작한다.
+2. `config-health` 훅에 `CONFIG_HEALTH_PLUGIN_ROOT`를 넘겨 "스크립트 없음" 오경고를 없앴다.
+3. 설치기가 넣은 `includeCoAuthoredBy: false`를 뺐다 (커밋 공동작성자 표기를 유지).
+
+## 우선순위
+
+`rules/project.md`가 ECC 규칙·`AGENTS.md`·훅 안내보다 우선한다. 충돌 지점은 그 파일의 표에 정리했다.
+
+## 업데이트
+
+ECC를 새로 받은 뒤 같은 설치 명령을 다시 돌리고, 위 "손본 것" 1~3을 다시 적용한다.
