@@ -22,6 +22,7 @@ cd <이 레포> && node <ecc>/scripts/install-apply.js --target claude-project -
 1. 훅 명령의 ECC 위치를 설치한 컴퓨터의 절대 경로 대신 `$CLAUDE_PROJECT_DIR/.claude`로 바꿨다. 클라우드 세션과 맥 어디서 열어도 동작한다.
 2. `config-health` 훅에 `CONFIG_HEALTH_PLUGIN_ROOT`를 넘겨 "스크립트 없음" 오경고를 없앴다.
 3. 설치기가 넣은 `includeCoAuthoredBy: false`를 뺐다 (커밋 공동작성자 표기를 유지).
+4. 사용자 결정으로 GateGuard 훅을 껐다: `settings.json`의 `env.ECC_GATEGUARD=off`.
 
 ## 우선순위
 

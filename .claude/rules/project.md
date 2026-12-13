@@ -32,6 +32,6 @@
 | `common/security.md`의 웹 서비스 항목(CSRF, 레이트리밋 등) | 해당 없음. 비밀값·외부 입력 검증만 적용 |
 | `common/development-workflow.md`의 "비슷한 오픈소스부터 찾기" | 소식 수집·자동화 도구에 한해 참고만 |
 | 훅 `doc-file-warning`(비표준 .md 경고) | `docs/plans/`, `research.md`, `plan.md`는 이 프로젝트의 정식 문서다. 경고는 무시해도 된다 |
-| 훅 `gateguard-fact-force`(첫 편집·명령 전에 사실 확인 요구) | 따른다. 단 사용자가 끄라고 하면 `.claude/settings.json`의 env `ECC_GATEGUARD=off` |
+| 훅 `gateguard-fact-force`(첫 편집·명령 전에 사실 확인 요구) | 사용자 결정으로 꺼 둠(`.claude/settings.json`의 env `ECC_GATEGUARD=off`, 2026-12-14). 켜려면 그 줄을 지운다 |
 | 다른 언어·프레임워크 규칙(`rules/ecc/<언어>/`) | 해당 파일을 건드릴 때만 자동 적용(paths 지정). Python 규칙만 해당 |
 | 콘텐츠 자동화 관련 스킬(소셜 배포, 미디어 생성 등) | 로드맵 순서를 지킨다: 1) 손으로 채널 운영 2) 제일 귀찮은 한 단계만 자동화 3) 판매. 전체 자동화 금지 |
