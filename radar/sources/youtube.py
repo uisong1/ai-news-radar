@@ -145,3 +145,37 @@ def fetch_youtube(handles: list[str], key: str, now: datetime, fetch=get_json) -
         except Exception as exc:
             print(f"[경고] YouTube 검색 '{query}' 실패: {exc}", file=sys.stderr)
     return items
+
+
+COMMENT_MAX_CHARS = 200
+
+
+def video_id_from_url(url: str) -> str | None:
+    m = re.search(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{6,})", url or "")
+    return m.group(1) if m else None
+
+
+def parse_comments(data: dict) -> list[str]:
+    """commentThreads 응답 → 댓글 글만 (작성자 정보는 버림)."""
+    out = []
+    for thread in _items_of(data):
+        top = (((thread or {}).get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
+        text = top.get("textDisplay")
+        if isinstance(text, str) and text.strip():
+            out.append(" ".join(text.split())[:COMMENT_MAX_CHARS])
+    return out
+
+
+def fetch_top_comments(url: str, key: str, limit: int, fetch=get_json) -> list[str]:
+    vid = video_id_from_url(url)
+    if not vid:
+        return []
+    try:
+        data = fetch(f"{API}/commentThreads", {
+            "part": "snippet", "videoId": vid, "order": "relevance",
+            "maxResults": limit, "textFormat": "plainText", "key": key,
+        })
+    except Exception as exc:  # 댓글이 꺼진 영상 등
+        print(f"[경고] 댓글 가져오기 실패: {exc}", file=sys.stderr)
+        return []
+    return parse_comments(data)

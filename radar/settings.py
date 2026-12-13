@@ -46,3 +46,8 @@ YOUTUBE_SEARCH_PER_QUERY = 10
 HN_PAGES = 3
 HTTP_TIMEOUT = 20
 USER_AGENT = "ai-news-radar/0.1 (personal research script)"
+
+# ④ 분석 (Gemini)
+GEMINI_MODEL = "gemini-3.8-flash"    # 환경 변수 GEMINI_MODEL로 바꿀 수 있음
+ANALYSIS_TIMEOUT = 180
+ANALYSIS_MAX_COMMENTS = 20

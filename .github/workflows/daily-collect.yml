@@ -30,11 +30,21 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python -m radar collect
+      - name: 선택된 글 분석 → vault/분석/ (GEMINI_API_KEY가 있을 때만)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            python -m radar analyze || echo "::warning::분석 실패 (수집 노트는 그대로 커밋)"
+          else
+            echo "GEMINI_API_KEY 없음: 분석 건너뜀"
+          fi
       - name: 결과 커밋
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vault/수집
+          git add vault/수집 vault/분석
           if git diff --cached --quiet; then
             echo "바뀐 것 없음"
           else

@@ -1,0 +1,82 @@
+from datetime import date
+
+import pytest
+
+import radar.__main__ as cli
+from radar import analyze
+from radar.score import score_items
+from radar.sources.youtube import parse_comments, video_id_from_url
+from radar.vault import note_path, render_note
+from tests.radar.helpers import NOW, make
+
+ROW = {"id": "yt-v1", "플랫폼": "YouTube", "제목": 'New "AI" tool', "링크": "https://www.youtube.com/watch?v=v1",
+       "조회": "90000", "배수": "4.5", "속도": "3000/h", "뽑힌 이유": "🔥 평소의 4.5배"}
+
+
+def test_request_body_adds_video_only_for_youtube():
+    body = analyze.request_body("P", "C", "m", "https://www.youtube.com/watch?v=v1")
+    assert body["model"] == "m" and body["system_instruction"] == "P"
+    assert body["input"][1] == {"type": "video", "uri": "https://www.youtube.com/watch?v=v1"}
+    assert len(analyze.request_body("P", "C", "m", None)["input"]) == 1
+
+
+def test_build_context_marks_text_only_posts_and_limits_comments():
+    ctx = analyze.build_context({**ROW, "플랫폼": "HN"}, [f"c{i}" for i in range(50)])
+    assert "영상이 없는 글" in ctx
+    assert "c19" in ctx and "c20" not in ctx
+
+
+def test_extract_text_reads_steps_then_outputs():
+    assert analyze.extract_text({"steps": [{"content": [{"type": "text", "text": "A"}]},
+                                           {"content": [{"type": "text", "text": "B"}]}]}) == "B"
+    assert analyze.extract_text({"outputs": [{"text": "C"}]}) == "C"
+    with pytest.raises(ValueError):
+        analyze.extract_text({"steps": [{"content": [{"type": "image"}]}]})
+    with pytest.raises(ValueError):
+        analyze.extract_text([])
+
+
+def test_render_analysis_has_front_matter_and_backlink():
+    text = analyze.render_analysis(date(2026, 12, 22), ROW, "m", "## 첫 3초\n...")
+    assert text.startswith("---\ndate: 2026-12-22\nid: yt-v1\ntitle: \"New 'AI' tool\"")
+    assert "[[수집/2026-12-22]]" in text and "## 첫 3초" in text
+
+
+def test_video_id_and_comments_parsing():
+    assert video_id_from_url("https://www.youtube.com/watch?v=abc123XYZ") == "abc123XYZ"
+    assert video_id_from_url("https://youtube.com/shorts/abcdef1") == "abcdef1"
+    assert video_id_from_url("https://news.ycombinator.com/") is None
+    data = {"items": [{"snippet": {"topLevelComment": {"snippet": {
+        "textDisplay": "great\n video " + "x" * 300, "authorDisplayName": "secret"}}}}, {"bad": 1}]}
+    comments = parse_comments(data)
+    assert len(comments) == 1 and comments[0].startswith("great video") and len(comments[0]) == 200
+    assert "secret" not in comments[0]
+
+
+def test_analyze_cli_writes_note_for_selected_item(tmp_path, monkeypatch):
+    day = date(2026, 12, 22)
+    path = note_path(tmp_path, day)
+    path.parent.mkdir(parents=True)
+    path.write_text(render_note(day, 2, score_items([make(raw_id="a"), make(raw_id="b", views=60_000)], NOW),
+                                "yt-b"), encoding="utf-8")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    seen = {}
+
+    def fake_call(body, key):
+        seen["body"] = body
+        return {"steps": [{"content": [{"type": "text", "text": "## 첫 3초\n좋음"}]}]}
+
+    monkeypatch.setattr(analyze, "call_gemini", fake_call)
+    args = ["analyze", "--vault", str(tmp_path), "--date", "2026-12-22"]
+    assert cli.main(args) == 0
+    out = tmp_path / "분석" / "2026-12-22-yt-b.md"
+    assert "좋음" in out.read_text(encoding="utf-8")
+    assert seen["body"]["model"] == "gemini-3.8-flash"
+    assert cli.main(args) == 0  # 이미 있으면 건너뜀
+
+
+def test_analyze_cli_needs_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert cli.main(["analyze", "--vault", str(tmp_path)]) == 1

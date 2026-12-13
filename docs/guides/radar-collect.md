@@ -1,4 +1,4 @@
-# 매일 아침 수집 (P1) 쓰는 법
+# 매일 아침 수집·분석 (P1·P3) 쓰는 법
 
 매일 07:00 KST에 GitHub Actions가 YouTube·HN에서 AI 화제 글을 모아 점수를 매기고
 `vault/수집/YYYY-MM-DD.md`(옵시디언 노트)로 커밋한다. 1위가 자동 선택되고, 대시보드(P8)에서 바꿀 수 있다.
@@ -12,7 +12,10 @@
    - 이름 `YOUTUBE_API_KEY`, 값: 위 키. (채팅·파일에 키를 붙여 넣지 마세요)
 3. **감시 채널 고르기**: `docs/research/watchlist-candidates.md` 후보 중 10개를 `sources/watchlist.csv`에 한 줄씩
    (`youtube,@핸들,이름,이유`). 비워 둬도 키워드 검색으로 돈다.
-4. PR이 main에 합쳐지면 예약 실행이 켜진다. 바로 보고 싶으면 Actions 탭 → daily-collect → Run workflow.
+4. **분석용 Gemini API 키** (무료 등급, 선택): Google AI Studio → Get API key → 같은 방법으로 Secret `GEMINI_API_KEY`.
+   있으면 매일 수집 뒤 선택된 1개를 Gemini가 영상째 보고 `vault/분석/날짜-id.md`(첫 3초·장면표·구조·CTA·반응 이유·카드 구성안·확인할 사실)를 쓴다.
+   YouTube URL 분석은 2026-12 기준 미리보기라 무료(하루 8시간 분량)지만 바뀔 수 있다.
+5. PR이 main에 합쳐지면 예약 실행이 켜진다. 바로 보고 싶으면 Actions 탭 → daily-collect → Run workflow.
 
 키가 없으면 YouTube는 건너뛰고 HN만 모은다. 모든 출처가 0개면 노트를 쓰지 않고 실패로 끝난다(전날 노트는 그대로).
 
@@ -23,6 +26,9 @@ cd ai-news-radar
 export YOUTUBE_API_KEY=...        # 없으면 HN만
 python3 -m radar collect --dry-run   # 파일 안 쓰고 결과만 보기
 python3 -m radar collect             # vault/수집/오늘.md 저장
+export GEMINI_API_KEY=...
+python3 -m radar analyze                       # 오늘 선택된 항목 분석
+python3 -m radar analyze --id yt-abc --force   # 다른 항목을 다시 분석
 python3 -m pytest tests/radar -q     # 테스트
 ```
 
@@ -37,3 +43,5 @@ Python 3.10 이상, 표준 라이브러리만 쓴다(설치할 것 없음, 테�
 
 채널 1개당 약 3유닛(channels 1 + playlistItems 1 + videos 1), 키워드 검색 4개(search 별도 한도 100회 중 4회 + videos 4).
 채널 30개여도 하루 100유닛 안쪽.
+
+분석 지시문은 `radar/prompts/analysis.md` 한 파일이다. 고치면 다음 분석부터 반영된다. 모델은 `GEMINI_MODEL` 환경 변수로 바꿀 수 있다(기본 `gemini-3.8-flash`).

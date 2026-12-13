@@ -1,11 +1,13 @@
-"""사용법: python -m radar collect [--vault vault] [--watchlist sources/watchlist.csv] [--dry-run]
+"""사용법:
+  python -m radar collect [--vault vault] [--watchlist sources/watchlist.csv] [--dry-run]
+  python -m radar analyze [--vault vault] [--date YYYY-MM-DD] [--id yt-…] [--force]
 
-YOUTUBE_API_KEY 환경 변수가 없으면 YouTube는 건너뛰고 HN만 모은다.
+YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. analyze는 GEMINI_API_KEY가 필요하다.
 """
 import argparse
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from radar import settings
@@ -13,7 +15,10 @@ from radar.score import score_items
 from radar.select import filter_items, pick
 from radar.sources.hn import fetch_hn
 from radar.sources.youtube import fetch_youtube
-from radar.vault import existing_selection, note_path, recent_history, render_note
+from radar import analyze
+from radar.sources.youtube import fetch_top_comments
+from radar.vault import (existing_selection, note_path, parse_rows, recent_history,
+                         render_note, selected_row)
 from radar.watchlist import load_handles
 
 
@@ -52,6 +57,47 @@ def run_collect(args) -> int:
     return 0
 
 
+def _target_row(text: str, item_id: str | None) -> dict | None:
+    if not item_id:
+        return selected_row(text)
+    return next((r for r in parse_rows(text) if r.get("id") == item_id), None)
+
+
+def run_analyze(args) -> int:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        print("[오류] GEMINI_API_KEY 환경 변수가 필요합니다.", file=sys.stderr)
+        return 1
+    day = date.fromisoformat(args.date) if args.date else datetime.now(settings.KST).date()
+    vault = Path(args.vault)
+    note = note_path(vault, day)
+    if not note.exists():
+        print(f"[오류] 수집 노트가 없습니다: {note}", file=sys.stderr)
+        return 1
+    row = _target_row(note.read_text(encoding="utf-8"), args.id)
+    if not row or not row.get("id"):
+        print("[오류] 분석할 항목을 찾지 못했습니다.", file=sys.stderr)
+        return 1
+    out = analyze.analysis_path(vault, day, row["id"])
+    if out.exists() and not args.force:
+        print(f"이미 있음: {out} (다시 하려면 --force)")
+        return 0
+    yt_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    comments = []
+    if yt_key and row.get("플랫폼") == "YouTube":
+        comments = fetch_top_comments(row.get("링크", ""), yt_key, settings.ANALYSIS_MAX_COMMENTS)
+    model = os.environ.get("GEMINI_MODEL", "").strip() or settings.GEMINI_MODEL
+    try:
+        body = analyze.analyze_row(row, key, model, comments)
+    except Exception as exc:
+        print(f"[오류] 분석 실패: {exc}", file=sys.stderr)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(analyze.render_analysis(day, row, model, body), encoding="utf-8")
+    print(f"저장: {out}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="radar", description="해외 AI 화제 수집 (P1)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -59,9 +105,16 @@ def main(argv=None) -> int:
     c.add_argument("--vault", default="vault")
     c.add_argument("--watchlist", default="sources/watchlist.csv")
     c.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 출력만")
+    a = sub.add_parser("analyze", help="선택된 글 → Gemini 분석 → vault/분석/")
+    a.add_argument("--vault", default="vault")
+    a.add_argument("--date", default=None, help="수집 노트 날짜 (기본 오늘 KST)")
+    a.add_argument("--id", default=None, help="분석할 항목 id (기본: 선택된 항목)")
+    a.add_argument("--force", action="store_true", help="이미 있어도 다시 분석")
     args = ap.parse_args(argv)
     if args.cmd == "collect":
         return run_collect(args)
+    if args.cmd == "analyze":
+        return run_analyze(args)
     return 1
 
 
