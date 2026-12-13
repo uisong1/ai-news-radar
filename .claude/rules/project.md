@@ -27,7 +27,7 @@
 |---|---|
 | `.claude/AGENTS.md`의 Agent-First·TDD 필수·커버리지 80% | 아래 항목과 같이 이 파일 기준 |
 | `common/testing.md`, `code-review.md`, `development-workflow.md`의 커버리지 80%·TDD 순서·E2E 필수 | 강제하지 않는다. 순수 함수 테스트만 |
-| `common/agents.md`의 "묻지 않고 바로 에이전트 사용", 병렬 에이전트 실행 | 서브에이전트는 사용자가 원할 때만. `planner`는 플랜 작업에서, `python-reviewer`는 리뷰 요청 시 |
+| `common/agents.md`의 "묻지 않고 바로 에이전트 사용", 병렬 에이전트 실행 | ECC 도구를 최대한 쓴다(사용자 결정 2026-12-14). 덩어리 plan에 적은 ECC 에이전트·스킬은 묻지 않고 쓴다(단계별 표: `docs/plans/roadmap.plan.md` 10장). 게시·비용·외부 전송은 plan 승인 범위 안에서만 |
 | `common/code-review.md`의 "코드 작성 후 항상 code-reviewer" | 사용자가 리뷰를 원할 때만 |
 | `common/security.md`의 웹 서비스 항목(CSRF, 레이트리밋 등) | 해당 없음. 비밀값·외부 입력 검증만 적용 |
 | `common/development-workflow.md`의 "비슷한 오픈소스부터 찾기" | 소식 수집·자동화 도구에 한해 참고만 |
