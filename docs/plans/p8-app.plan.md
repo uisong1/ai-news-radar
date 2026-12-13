@@ -44,7 +44,7 @@ selected: yt-abc123
 `vault/분석/YYYY-MM-DD-<id>.md` 자유 형식 md(앱은 그대로 보여 줌).
 
 `out/YYYY-MM-DD/`
-- `video_9x16.mp4`, `carousel/*.png`, `captions.md`(`## YouTube`, `## 인스타`, `## 틱톡`, `## X` 절), 앱이 쓰는 `human_line.txt`, `publish_log.md`
+- `video_9x16.mp4`, `card_*.png`(P5, 없으면 `carousel/*.png`), `video_meta.txt`(P6 길이·TTS·경고, 화면에 표시), `captions.md`(`## YouTube`, `## 인스타`, `## 틱톡`, `## X` 절), 앱이 쓰는 `human_line.txt`, `publish_log.md`
 
 ## 3. 구조
 

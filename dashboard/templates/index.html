@@ -64,6 +64,7 @@
       </div>
     </div>
 
+    {% if media.video_meta %}<pre class="note meta-note">{{ media.video_meta }}</pre>{% endif %}
     <form method="post" action="/d/{{ queue.date }}/captions" class="captions">
       <h3>캡션 {% if not has_captions %}<small>(파일 없음, 저장하면 생김)</small>{% endif %}</h3>
       {% for p in platforms %}

@@ -37,11 +37,14 @@ def _read(path: Path) -> str:
 
 
 def _media(out_dir: Path) -> dict:
-    carousel_dir = out_dir / "carousel"
-    slides = sorted(p.name for p in carousel_dir.glob("*.png")) if carousel_dir.is_dir() else []
+    """P5 카드(card_*.png)를 먼저, 없으면 carousel/*.png."""
+    slides = sorted(p.name for p in out_dir.glob("card_*.png")) if out_dir.is_dir() else []
+    if not slides and (out_dir / "carousel").is_dir():
+        slides = [f"carousel/{p.name}" for p in sorted((out_dir / "carousel").glob("*.png"))]
     return {
         "video": (out_dir / "video_9x16.mp4").is_file(),
-        "slides": [f"carousel/{name}" for name in slides],
+        "slides": slides,
+        "video_meta": _read(out_dir / "video_meta.txt").strip(),
     }
 
 

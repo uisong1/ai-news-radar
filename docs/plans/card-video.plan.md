@@ -1,6 +1,6 @@
 # 상세 플랜: 카드 PNG(P5)와 TTS 영상·배포 꾸러미(P6)
 
-> **상태: 승인됨 (2026-12-14 KST, 사용자 "다 추천대로"). 모든 "사용자가 결정할 것"은 추천안으로 확정. 코드는 덩어리(P1~P9)마다 세부 plan 승인 후 구현.**
+> **상태: 승인됨 (2026-12-14 KST, 사용자 "다 추천대로"). 2026-12-14 05~07시 코드 뼈대 구현(아래 Task 표의 완료 표시, 맨 아래 "구현 기록"). 모든 "사용자가 결정할 것"은 추천안으로 확정. 코드는 덩어리(P1~P9)마다 세부 plan 승인 후 구현.**
 >
 > **메모 다는 법**: 고치고 싶은 줄 바로 아래에 `> 메모:`로 시작하는 줄을 넣으면 됩니다.
 > 구현 전에 이 문서를 바탕으로 `research.md` → 덩어리별 `plan.md` → 메모 → 승인 순서를 밟습니다.
@@ -56,12 +56,12 @@ tests/test_layout.py
 
 | Task | 행동 | 검증 |
 |---|---|---|
-| A-1 | `parse_script(text)` → 카드 목록(번호, 문구, 이미지, 출처) | pytest: 6장 분리, 공백, 빈 카드·8장 이상이면 오류 |
-| A-2 | `wrap_text(text, max_width, measure)`: 띄어쓰기 우선, 긴 단어는 글자 단위 | pytest: 가짜 measure로 줄 수·경계 |
-| A-3 | `fit_font_size(text, box, sizes, measure)` | pytest: 짧은 글 최대, 긴 글 축소, 최소로도 넘치면 예외 |
-| A-4 | Pillow로 카드 1장(배경, 문구, 스크린샷, 출처, 페이지 번호) | 1080×1920 확인, 눈으로 확인 |
-| A-5 | `make_cards.py` CLI(`--variant`) | 샘플 대본으로 6장 생성 |
-| A-6 | **결과 카드에 캡처도 "공식 데모 기준" 표시도 없으면 생성 거부**(정책 안전 장치), 레이아웃 변형 자동 순환 | pytest |
+| A-1 ✅ | `parse_script(text)` → 카드 목록(번호, 문구, 이미지, 출처) | pytest: 6장 분리, 공백, 빈 카드·8장 이상이면 오류 |
+| A-2 ✅ | `wrap_text(text, max_width, measure)`: 띄어쓰기 우선, 긴 단어는 글자 단위 | pytest: 가짜 measure로 줄 수·경계 |
+| A-3 ✅ | `fit_font_size(text, box, sizes, measure)` | pytest: 짧은 글 최대, 긴 글 축소, 최소로도 넘치면 예외 |
+| A-4 ✅ | Pillow로 카드 1장(배경, 문구, 스크린샷, 출처, 페이지 번호) | 1080×1920 확인, 눈으로 확인 |
+| A-5 ✅ | `make_cards.py` CLI(`--variant`) | 샘플 대본으로 6장 생성 |
+| A-6 ✅ | **결과 카드에 캡처도 "공식 데모 기준" 표시도 없으면 생성 거부**(정책 안전 장치), 레이아웃 변형 자동 순환 | pytest |
 | A-7 | 시험 3편, 기록표에 카드 단계 시간·재생성 횟수 | 기준선 대비 |
 
 ### 완료 기준
@@ -116,13 +116,13 @@ tests/test_timing.py test_subtitles.py test_ffmpeg_cmd.py test_package.py
 
 | Task | 행동 | 검증 |
 |---|---|---|
-| B-1 | `split_sentences` | pytest: "GPT-4.1" 같은 소수점·약어에서 안 나눔 |
-| B-2 | `apply_pronunciation`(자막은 원문, TTS 입력만 치환) | pytest |
-| B-3 | `build_timeline(durations, cards)` | pytest: 합계, 경계, 45~60초 밖이면 경고 |
-| B-4 | `split_caption`, `to_srt` | pytest: `00:00:01,250` 형식, 번호 연속 |
-| B-5 | `tts.py`, 키는 `os.environ`, 없으면 시작 시 명확한 오류 | pytest: mock, 키 없음 |
-| B-6 | `ffmpeg_cmd.py` + `build_video.py` | 인자 목록 pytest, 맥에서 샘플 1편 |
-| B-7 | `package.py`: 플랫폼별 캡션 초안(출처 링크·TTS 표기 포함), 캐러셀 비율 재배치(비율 확인 필요) | pytest: 4개 플랫폼 블록, 글자 수 한도 |
+| B-1 ✅ | `split_sentences` | pytest: "GPT-4.1" 같은 소수점·약어에서 안 나눔 |
+| B-2 ✅ | `apply_pronunciation`(자막은 원문, TTS 입력만 치환) | pytest |
+| B-3 ✅ | `build_timeline(durations, cards)` | pytest: 합계, 경계, 45~60초 밖이면 경고 |
+| B-4 ✅ | `split_caption`, `to_srt` | pytest: `00:00:01,250` 형식, 번호 연속 |
+| B-5 ✅ | `tts.py`, 키는 `os.environ`, 없으면 시작 시 명확한 오류 | pytest: mock, 키 없음 |
+| B-6 ✅(맥 실행은 남음) | `ffmpeg_cmd.py` + `build_video.py` | 인자 목록 pytest, 맥에서 샘플 1편 |
+| B-7 ✅(캐러셀 제외, 결정 3) | `package.py`: 플랫폼별 캡션 초안(출처 링크·TTS 표기 포함), 캐러셀 비율 재배치(비율 확인 필요) | pytest: 4개 플랫폼 블록, 글자 수 한도 |
 | B-8 | 시험 3편, 녹음·편집·캡션 시간 기록 | 기준선 대비 |
 
 ### 완료 기준
@@ -145,3 +145,20 @@ tests/test_timing.py test_subtitles.py test_ffmpeg_cmd.py test_package.py
 1. **P5 방식**: 미리캔버스 대량 제작이 무료면 코드 없이 갈지. — 추천: 30분 확인 후 무료면 예, 아니면 Pillow.
 2. **P6에서 1만 원 이하 TTS가 없을 때**: (a) Vrew로 음성만 손 녹음 + ffmpeg 합성 혼합 (b) Vrew 유료 1개월 (c) 상한 올림. — 추천: (a).
 3. **인스타 캐러셀 포함 여부**: 영상 외에 캐러셀 이미지도 만들지. — 추천: 첫 버전은 영상만, 인스타 반응을 보고 추가.
+
+---
+
+## 구현 기록 (2026-12-14)
+
+- 결정 1: 미리캔버스 대량 제작 확인은 건너뛰고 Pillow(A2)로 바로 감. 이유: 무료 여부 확인이 사람 손을 요하고, 자동 파이프라인(사람 손 1곳)에는 코드 방식만 맞음.
+- 폰트: Pretendard Bold·Regular(SIL OFL 1.1), `radar/cards/assets/fonts/`에 라이선스 파일과 함께 둠.
+- 레이아웃 변형 3개(light·dark·blue), 직전 편과 다른 것으로 자동 순환(`out/날짜/card_variant.txt`).
+- P6 TTS: Google Cloud TTS(WaveNet 월 400만 자·Chirp 3 HD 월 100만 자 무료, [가격표](https://cloud.google.com/text-to-speech/pricing))를 기본으로. 우리 사용량은 월 1만 자 안팎이라 0원 예상(결정 2의 "월 1만 원 이하" 충족). 상업 이용 조건은 키 만들 때 약관 확인 필요. 맥 `say`·무음 미리보기도 있음.
+- 실행:
+  ```bash
+  pip install -r radar/requirements-media.txt   # Pillow, 맥은 brew install ffmpeg
+  python -m radar.cards 2026-12-21 --root dashboard/sample
+  RADAR_TTS=silent python -m radar.video 2026-12-21 --root dashboard/sample   # 무음 미리보기
+  RADAR_TTS=google GOOGLE_TTS_API_KEY=... python -m radar.video 날짜          # 실제
+  ```
+- 남은 것: A-7·B-8(시험 3편과 시간 기록), Google TTS 키 발급(사용자), 맥에서 실제 음성으로 1편.
