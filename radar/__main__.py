@@ -2,6 +2,7 @@
   python -m radar collect [--vault vault] [--watchlist sources/watchlist.csv] [--dry-run]
   python -m radar analyze [--vault vault] [--date YYYY-MM-DD] [--id yt-…] [--force]
   python -m radar script  [--date YYYY-MM-DD]   (분석 → 사실 확인 → scripts/날짜.md)
+  python -m radar weekly  [--vault vault]       (주간 20개 분석 → vault/주간분석/날짜.md)
 
 YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. X_BEARER_TOKEN, IG_USER_ID+IG_ACCESS_TOKEN도 있을 때만 쓴다. analyze는 GEMINI_API_KEY가 필요하다.
 """
@@ -20,6 +21,7 @@ from radar.sources.x import fetch_x, load_cache, save_cache
 from radar.sources.youtube import fetch_youtube
 from radar import analyze
 from radar.run_script import make_script
+from radar.weekly import run_weekly
 from radar.sources.youtube import fetch_top_comments
 from radar.vault import (existing_selection, note_path, parse_rows, recent_history,
                          render_note, selected_row)
@@ -138,6 +140,20 @@ def run_script_cmd(args) -> int:
     return 0
 
 
+def run_weekly_cmd(args) -> int:
+    yt, gem = _env("YOUTUBE_API_KEY"), _env("GEMINI_API_KEY")
+    if not yt or not gem:
+        print("[오류] YOUTUBE_API_KEY와 GEMINI_API_KEY가 모두 필요합니다.", file=sys.stderr)
+        return 1
+    now = datetime.now(timezone.utc)
+    model = _env("GEMINI_MODEL") or settings.GEMINI_MODEL
+    path = run_weekly(now.astimezone(settings.KST).date(), Path(args.vault), yt, gem, model, now)
+    if path is None:
+        return 1
+    print(f"저장: {path}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="radar", description="해외 AI 화제 수집 (P1)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -153,7 +169,11 @@ def main(argv=None) -> int:
     sc = sub.add_parser("script", help="선택된 글 → 사실 확인 → 대본 scripts/날짜.md")
     sc.add_argument("--root", default=".", help="레포 루트 (vault/, out/, scripts/가 있는 곳)")
     sc.add_argument("--date", default=None)
+    wk = sub.add_parser("weekly", help="주간 레퍼런스 20개 분석 → vault/주간분석/")
+    wk.add_argument("--vault", default="vault")
     args = ap.parse_args(argv)
+    if args.cmd == "weekly":
+        return run_weekly_cmd(args)
     if args.cmd == "script":
         return run_script_cmd(args)
     if args.cmd == "collect":

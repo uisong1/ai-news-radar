@@ -178,7 +178,8 @@ tests/
 | **P4** ✅ 코드 완료 (2026-12-14, `radar/verify.py`·`script.py`·`run_script.py`) · 실전 확인 대기 | 자동 선택 + 자동 확인(④') + 대본 자동 확정 | 6~8시간 | 사람 손 없이 대본까지 나오고, 출처 없는 주장이 0개 |
 | **P5** | 카드 PNG | card-video.plan.md 기준 | card-video.plan.md 기준 |
 | **P6** | TTS 영상 + 배포 꾸러미 | card-video.plan.md 기준 | card-video.plan.md 기준 |
-| P8·P9 | 맥 로컬 대시보드 앱(P8), 주간 10개 분석(P9) | 로드맵 문서 기준 | 로드맵 문서 기준 |
+| P8 | 맥 로컬 대시보드 앱 | 로드맵 문서 기준 | 로드맵 문서 기준 |
+| P9 ✅ | 주간 20개 분석(A 비슷한 채널 10 + B 우리 방식 가르치는 영상 10) → vault/주간분석/날짜.md, 일요일 09:00 KST | radar/weekly.py, prompts/weekly_*.md, .github/workflows/weekly-analysis.yml | 검색어 기준이라 채널 품질이 들쭉날쭉. 영상 20분 이하만(Gemini 무료 하루 8시간 안) |
 | **P7** | 원클릭 게시 (YouTube·인스타·틱톡·X) | 8~12시간 + 플랫폼 앱 설정·감사 대기 | 확인 버튼 한 번에 4곳 모두 올라감(틱톡은 감사 전 초안함) |
 
 ## 10. 테스트

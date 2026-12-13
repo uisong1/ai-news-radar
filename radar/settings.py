@@ -69,3 +69,13 @@ X_HISTORY = 20                # 평소 기준(중앙값)에 쓰는 지난 글 �
 # P2: 인스타 (Graph API Business Discovery, 공식, 0원)
 GRAPH_VERSION = "v25.0"
 IG_MEDIA_LIMIT = 15
+
+# P9 주간 레퍼런스 분석 (로드맵 결정 13: 처음엔 검색어로 자동)
+WEEKLY_QUERIES = {
+    "A": ("AI tools", "AI 툴 추천", "best AI tools shorts"),
+    "B": ("Claude Code automation", "AI content automation", "클로드 코드 자동화", "인스타 자동화 AI"),
+}
+WEEKLY_GROUP_TITLES = {"A": "비슷한 채널 (콘텐츠 개선용)", "B": "우리 방식을 가르치는 영상 (앱 기능 확장용)"}
+WEEKLY_PER_GROUP = 10
+WEEKLY_SEARCH_RESULTS = 15
+WEEKLY_MAX_DURATION_S = 20 * 60   # Gemini 무료 하루 8시간 안에 20개가 들어가게

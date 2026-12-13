@@ -1,0 +1,32 @@
+name: weekly-analysis
+# P9: 매주 일요일 09:00 KST, 레퍼런스 20개(비슷한 채널 10 + 우리 방식 가르치는 영상 10) 분석
+on:
+  schedule:
+    - cron: "0 0 * * 0"   # UTC 일 00:00 = KST 일 09:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest && python -m pytest -q tests/radar
+      - name: 주간 분석
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m radar weekly
+      - name: 커밋
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add vault/주간분석
+          git diff --cached --quiet || git commit -m "chore: $(TZ=Asia/Seoul date +%F) 주간 분석"
+          git push

@@ -73,3 +73,13 @@ Python 3.10 이상, 표준 라이브러리만 쓴다(설치할 것 없음, 테�
 3. Secret `IG_USER_ID`, `IG_ACCESS_TOKEN` 추가, watchlist에 `instagram,@핸들,…` 줄 추가.
    상대가 비즈니스/크리에이터 계정이어야 보인다. 재생 10만 이상 릴스만 통과(사진은 조회수가 없어 빠짐).
    토큰은 보통 60일마다 갱신해야 한다(**확인 필요**).
+
+## 주간 레퍼런스 분석 (P9)
+
+매주 일요일 09:00 KST에 `weekly-analysis` 워크플로가 돌아요. 필요한 키는 매일 수집과 같은 `YOUTUBE_API_KEY`, `GEMINI_API_KEY`입니다.
+
+- A 묶음(콘텐츠 개선용): "AI tools", "AI 툴 추천" 등으로 지난 7일 조회수 상위 10개
+- B 묶음(앱 기능 확장용): "Claude Code automation", "AI content automation", "클로드 코드 자동화" 등 10개
+- 결과: `vault/주간분석/YYYY-MM-DD.md` (맨 위에 "콘텐츠 개선점"과 "앱 기능 후보", 아래에 영상별 다섯 줄)
+- 검색어는 `radar/settings.py`의 `WEEKLY_QUERIES`에서 바꿉니다. 유닛은 검색 7번 × 100 = 700 정도.
+- 맥에서 직접: `YOUTUBE_API_KEY=... GEMINI_API_KEY=... python3 -m radar weekly`
