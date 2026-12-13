@@ -47,3 +47,11 @@ def test_existing_selection_kept_only_if_still_listed(tmp_path):
     path.write_text(_note("yt-b"), encoding="utf-8")
     assert existing_selection(path, {"yt-a", "yt-b"}) == "yt-b"
     assert existing_selection(path, {"yt-a"}) is None
+
+
+def test_watchlist_skips_comments_and_other_platforms(tmp_path):
+    from radar.watchlist import load_handles
+    p = tmp_path / "w.csv"
+    p.write_text("# note\nplatform,handle,name,why\nyoutube,@a,A,x\nx,@b,B,y\nyoutube,,C,z\n", encoding="utf-8")
+    assert load_handles(p, "youtube") == ["@a"]
+    assert load_handles(tmp_path / "missing.csv", "youtube") == []

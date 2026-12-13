@@ -125,6 +125,7 @@ def search_recent(query: str, key: str, now: datetime, fetch=get_json) -> list[I
     data = fetch(f"{API}/search", {
         "part": "id", "type": "video", "q": query, "order": "viewCount",
         "publishedAfter": after, "maxResults": settings.YOUTUBE_SEARCH_PER_QUERY, "key": key,
+        "relevanceLanguage": "en", "regionCode": "US",  # 해외 레퍼런스만
     })
     ids = [((r or {}).get("id") or {}).get("videoId") for r in _items_of(data)]
     ids = [i for i in ids if isinstance(i, str) and i]
