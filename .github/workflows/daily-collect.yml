@@ -16,7 +16,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,11 +40,22 @@ jobs:
           else
             echo "GEMINI_API_KEY 없음: 분석 건너뜀"
           fi
+      - name: 사실 확인 → 대본 scripts/오늘.md (GEMINI_API_KEY가 있을 때만)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ] && [ -n "$(ls vault/분석/$(TZ=Asia/Seoul date +%F)-*.md 2>/dev/null)" ]; then
+            python -m pip install --quiet playwright && python -m playwright install --with-deps chromium > /dev/null
+            python -m radar script || echo "::warning::대본을 만들지 않음 (확인된 사실 부족 또는 규칙 위반)"
+          else
+            echo "키 또는 오늘 분석 없음: 대본 건너뜀"
+          fi
       - name: 결과 커밋
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add vault/수집 vault/분석
+          git add scripts out 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "바뀐 것 없음"
           else

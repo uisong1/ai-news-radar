@@ -1,4 +1,4 @@
-# 매일 아침 수집·분석 (P1·P3) 쓰는 법
+# 매일 아침 수집·분석·대본 (P1·P3·P4) 쓰는 법
 
 매일 07:00 KST에 GitHub Actions가 YouTube·HN에서 AI 화제 글을 모아 점수를 매기고
 `vault/수집/YYYY-MM-DD.md`(옵시디언 노트)로 커밋한다. 1위가 자동 선택되고, 대시보드(P8)에서 바꿀 수 있다.
@@ -29,6 +29,7 @@ python3 -m radar collect             # vault/수집/오늘.md 저장
 export GEMINI_API_KEY=...
 python3 -m radar analyze                       # 오늘 선택된 항목 분석
 python3 -m radar analyze --id yt-abc --force   # 다른 항목을 다시 분석
+python3 -m radar script                        # 사실 확인 → scripts/오늘.md
 python3 -m pytest tests/radar -q     # 테스트
 ```
 
@@ -45,3 +46,15 @@ Python 3.10 이상, 표준 라이브러리만 쓴다(설치할 것 없음, 테�
 채널 30개여도 하루 100유닛 안쪽.
 
 분석 지시문은 `radar/prompts/analysis.md` 한 파일이다. 고치면 다음 분석부터 반영된다. 모델은 `GEMINI_MODEL` 환경 변수로 바꿀 수 있다(기본 `gemini-3.8-flash`).
+
+## 대본 자동 확정 (P4)
+
+`python -m radar script`가 하는 일:
+1. 분석 노트의 "확인할 사실"마다 적힌 공식 페이지를 실제로 열어 본다(HN 글은 원문 링크도).
+2. Gemini가 "뒷받침된다"고 하고, 그 근거 인용구가 **페이지 본문에 글자 그대로 있을 때만** 사실로 인정한다.
+3. 확인된 사실이 2개 미만이면 대본을 만들지 않는다(지어내지 않기 위해).
+4. 첫 근거 페이지를 캡처해 `out/날짜/capture.png`(카드 5번용, Playwright가 있을 때).
+5. 카드 6장 대본을 `scripts/날짜.md`로. 카드 사이 `---`, 맨 아래 `출처:` 줄(카드 플랜 P5 형식).
+   - `out/날짜/human_line.txt`(대시보드의 "사람 한 줄")가 있으면 5번 카드에 넣고 `basis: 사람 경험 포함`.
+   - 없으면 1인칭 체험 표현("직접 써 보니" 등)이 나오면 대본을 버리고, `basis: 공식 데모 기준`.
+   - 직전 2편과 같은 구조 유형은 피한다.

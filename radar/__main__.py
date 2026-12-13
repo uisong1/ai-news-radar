@@ -1,6 +1,7 @@
 """사용법:
   python -m radar collect [--vault vault] [--watchlist sources/watchlist.csv] [--dry-run]
   python -m radar analyze [--vault vault] [--date YYYY-MM-DD] [--id yt-…] [--force]
+  python -m radar script  [--date YYYY-MM-DD]   (분석 → 사실 확인 → scripts/날짜.md)
 
 YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. analyze는 GEMINI_API_KEY가 필요하다.
 """
@@ -16,6 +17,7 @@ from radar.select import filter_items, pick
 from radar.sources.hn import fetch_hn
 from radar.sources.youtube import fetch_youtube
 from radar import analyze
+from radar.run_script import make_script
 from radar.sources.youtube import fetch_top_comments
 from radar.vault import (existing_selection, note_path, parse_rows, recent_history,
                          render_note, selected_row)
@@ -98,6 +100,24 @@ def run_analyze(args) -> int:
     return 0
 
 
+def run_script_cmd(args) -> int:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        print("[오류] GEMINI_API_KEY 환경 변수가 필요합니다.", file=sys.stderr)
+        return 1
+    day = date.fromisoformat(args.date) if args.date else datetime.now(settings.KST).date()
+    model = os.environ.get("GEMINI_MODEL", "").strip() or settings.GEMINI_MODEL
+    try:
+        path = make_script(day, Path(args.root), key, model)
+    except ValueError as exc:  # 모델 응답이 규칙을 어김
+        print(f"[중단] 대본 규칙 위반: {exc}", file=sys.stderr)
+        return 1
+    if path is None:
+        return 1
+    print(f"저장: {path}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="radar", description="해외 AI 화제 수집 (P1)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -110,7 +130,12 @@ def main(argv=None) -> int:
     a.add_argument("--date", default=None, help="수집 노트 날짜 (기본 오늘 KST)")
     a.add_argument("--id", default=None, help="분석할 항목 id (기본: 선택된 항목)")
     a.add_argument("--force", action="store_true", help="이미 있어도 다시 분석")
+    sc = sub.add_parser("script", help="선택된 글 → 사실 확인 → 대본 scripts/날짜.md")
+    sc.add_argument("--root", default=".", help="레포 루트 (vault/, out/, scripts/가 있는 곳)")
+    sc.add_argument("--date", default=None)
     args = ap.parse_args(argv)
+    if args.cmd == "script":
+        return run_script_cmd(args)
     if args.cmd == "collect":
         return run_collect(args)
     if args.cmd == "analyze":

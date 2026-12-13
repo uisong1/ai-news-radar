@@ -51,3 +51,11 @@ USER_AGENT = "ai-news-radar/0.1 (personal research script)"
 GEMINI_MODEL = "gemini-3.8-flash"    # 환경 변수 GEMINI_MODEL로 바꿀 수 있음
 ANALYSIS_TIMEOUT = 180
 ANALYSIS_MAX_COMMENTS = 20
+
+# ④' 자동 확인
+VERIFY_MAX_CLAIMS = 8
+VERIFY_MAX_URLS = 3
+VERIFY_MAX_BYTES = 2_000_000
+VERIFY_MAX_CHARS = 30_000
+MIN_FACTS_FOR_SCRIPT = 2     # 확인된 사실이 이보다 적으면 대본을 만들지 않는다
+AVOID_RECENT_STRUCTURES = 2  # 직전 N편과 같은 구조 유형은 피한다
