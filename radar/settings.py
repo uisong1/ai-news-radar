@@ -1,0 +1,48 @@
+"""기준값·가중치·키워드. 2주 돌려 본 뒤 여기 숫자만 고친다 (pipeline.plan.md 3절)."""
+from datetime import timedelta, timezone
+
+KST = timezone(timedelta(hours=9))
+
+# 신선도: 게시 후 이 시간 범위만 (시간 단위)
+MIN_AGE_HOURS = 6
+MAX_AGE_HOURS = 72
+
+# 최소값 (작은 계정의 우연 제외)
+MIN_VIEWS = {"YouTube": 50_000}
+MIN_POINTS = {"HN": 100}
+
+# 점수 가중치
+WEIGHT_RATIO = 0.5
+WEIGHT_VELOCITY = 0.3
+WEIGHT_CROSS = 0.2
+HOT_RATIO = 3.0          # 평소의 이 배수 이상이면 🔥 표시
+
+TOP_N = 10               # 노트에 남길 개수
+REPEAT_DAYS = 14         # 이 기간 안에 다룬 도구는 자동 선택에서 건너뜀
+MEDIAN_SAMPLE = 20       # 채널 평소 조회수 = 최근 N개 영상 조회수 중앙값
+
+# 제목에서 AI 주제인지 보는 키워드 (단어 경계, 대소문자 무시)
+AI_KEYWORDS = (
+    "ai", "llm", "llms", "gpt", "chatgpt", "openai", "anthropic", "claude",
+    "gemini", "llama", "mistral", "deepseek", "qwen", "copilot", "cursor",
+    "agent", "agents", "agentic", "diffusion", "midjourney", "sora", "veo",
+    "transformer", "machine learning", "neural", "deep learning", "rag",
+    "prompt", "chatbot", "hugging face", "huggingface", "model", "models",
+    "notebooklm", "perplexity", "grok", "runway", "kling", "suno", "elevenlabs",
+)
+
+# "같은 화제" 판단에 쓰는 도구·회사 이름 (교차 화제, 14일 중복 판단)
+TOPIC_KEYWORDS = (
+    "chatgpt", "openai", "gpt", "claude", "anthropic", "gemini", "google",
+    "llama", "meta", "mistral", "deepseek", "qwen", "copilot", "cursor",
+    "midjourney", "sora", "veo", "notebooklm", "perplexity", "grok", "runway",
+    "kling", "suno", "elevenlabs", "nvidia", "apple", "microsoft",
+)
+
+# YouTube 키워드 발견 (search.list, 하루 100회 별도 한도 중 몇 개만 씀)
+YOUTUBE_SEARCH_QUERIES = ("AI tool", "ChatGPT", "Claude AI", "Gemini AI")
+YOUTUBE_SEARCH_PER_QUERY = 10
+
+HN_PAGES = 3
+HTTP_TIMEOUT = 20
+USER_AGENT = "ai-news-radar/0.1 (personal research script)"

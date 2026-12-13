@@ -1,0 +1,126 @@
+"""배수·속도·교차 화제·점수. 전부 순수 함수 (pipeline.plan.md 3절)."""
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from statistics import median
+
+from radar import settings
+from radar.item import Item
+
+
+@dataclass(frozen=True)
+class Scored:
+    item: Item
+    ratio: float | None      # 평소 대비 배수 (HN은 None)
+    velocity: float          # 시간당 반응
+    topics: frozenset[str]   # 제목에 나온 도구·회사 이름
+    cross: bool              # 다른 플랫폼에서도 같은 화제
+    score: float             # 0~1
+    reason: str
+
+
+def _keyword_re(words) -> re.Pattern:
+    return re.compile(r"\b(" + "|".join(re.escape(w) for w in words) + r")\b", re.I)
+
+
+_TOPIC_RE = _keyword_re(settings.TOPIC_KEYWORDS)
+
+
+def topics_of(title: str) -> frozenset[str]:
+    return frozenset(m.lower() for m in _TOPIC_RE.findall(title or ""))
+
+
+def age_hours(item: Item, now: datetime) -> float:
+    return (now - item.published_at).total_seconds() / 3600
+
+
+def main_metric(item: Item) -> int:
+    """조회수가 있으면 조회수, 없으면(HN) 점수."""
+    if item.views is not None:
+        return item.views
+    return item.likes or 0
+
+
+def median_or_none(values) -> float | None:
+    clean = [v for v in values if v is not None]
+    return float(median(clean)) if clean else None
+
+
+def outlier_ratio(item: Item) -> float | None:
+    if item.views is None or not item.author_median_views:
+        return None
+    return item.views / item.author_median_views
+
+
+def velocity(item: Item, now: datetime) -> float:
+    return main_metric(item) / max(age_hours(item, now), 1.0)
+
+
+def percentiles(values: list[float]) -> list[float]:
+    """같은 값은 같은 백분위. 1개면 1.0."""
+    if not values:
+        return []
+    ordered = sorted(values)
+    n = len(ordered)
+    if n == 1:
+        return [1.0]
+    rank = {}
+    for i, v in enumerate(ordered):
+        rank[v] = i / (n - 1)  # 같은 값은 마지막 위치로 덮임 → 높은 쪽
+    return [rank[v] for v in values]
+
+
+def cross_flags(items: list[Item]) -> list[bool]:
+    """같은 도구 이름이 다른 플랫폼 글에도 나오면 True."""
+    platforms_by_topic: dict[str, set[str]] = {}
+    for it in items:
+        for t in topics_of(it.title):
+            platforms_by_topic.setdefault(t, set()).add(it.platform)
+    return [
+        any(len(platforms_by_topic[t]) > 1 for t in topics_of(it.title))
+        for it in items
+    ]
+
+
+def _reason(ratio, cross, item, now) -> str:
+    parts = []
+    if ratio is not None:
+        mark = "🔥 " if ratio >= settings.HOT_RATIO else ""
+        parts.append(f"{mark}평소의 {ratio:.1f}배")
+    if item.platform == "HN":
+        parts.append(f"HN {item.likes}점·댓글 {item.comments or 0}")
+    if cross:
+        parts.append("다른 플랫폼에서도 화제")
+    parts.append(f"게시 {age_hours(item, now):.0f}시간 전")
+    return ", ".join(parts)
+
+
+def _platform_percentiles(items, values) -> list[float]:
+    """플랫폼마다 따로 백분위 (조회수와 HN 점수는 비교할 수 없으므로)."""
+    out = [0.0] * len(items)
+    for platform in {it.platform for it in items}:
+        idx = [i for i, it in enumerate(items) if it.platform == platform]
+        for i, p in zip(idx, percentiles([values[i] for i in idx])):
+            out[i] = p
+    return out
+
+
+def score_items(items: list[Item], now: datetime) -> list[Scored]:
+    """점수 높은 순으로 돌려준다."""
+    ratios = [outlier_ratio(it) for it in items]
+    # 배수가 없으면(HN) 주 지표로 대신 백분위를 낸다
+    ratio_basis = [r if r is not None else float(main_metric(it)) for r, it in zip(ratios, items)]
+    vels = [velocity(it, now) for it in items]
+    ratio_pct = _platform_percentiles(items, ratio_basis)
+    vel_pct = _platform_percentiles(items, vels)
+    crosses = cross_flags(items)
+    scored = [
+        Scored(
+            item=it, ratio=r, velocity=v, topics=topics_of(it.title), cross=c,
+            score=round(settings.WEIGHT_RATIO * rp + settings.WEIGHT_VELOCITY * vp
+                        + settings.WEIGHT_CROSS * (1.0 if c else 0.0), 4),
+            reason=_reason(r, c, it, now),
+        )
+        for it, r, v, c, rp, vp in zip(items, ratios, vels, crosses, ratio_pct, vel_pct)
+    ]
+    return sorted(scored, key=lambda s: s.score, reverse=True)
