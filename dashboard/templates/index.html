@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ queue.date }} · 오늘의 AI 한 장{% endblock %}
+{% block body %}
+<header class="top">
+  <div class="brand">오늘의 AI 한 장 <span>대시보드</span></div>
+  <form method="get" class="datepick" onsubmit="location.href='/d/'+this.d.value;return false;">
+    <label for="d">날짜</label>
+    <select id="d" name="d" onchange="this.form.onsubmit()">
+      {% for d in dates %}<option value="{{ d }}" {% if d == queue.date %}selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select>
+  </form>
+  <div class="meta">수집 {{ queue.meta.get('collected', '?') }}개 → 후보 {{ queue.candidates|length }}개</div>
+</header>
+
+{% if msg %}<div class="flash ok" role="status">{{ msg }}</div>{% endif %}
+{% if err %}<div class="flash err" role="alert">{{ err }}</div>{% endif %}
+
+<main class="grid">
+  <section class="col left" aria-labelledby="h-cand">
+    <h2 id="h-cand">① 오늘의 후보</h2>
+    <p class="hint">1위가 자동으로 골라져 있어요. 바꾸려면 다른 줄의 "이걸로"를 누르세요.</p>
+    <ol class="cands">
+      {% for c in queue.candidates %}
+      <li class="{% if c.item_id == queue.selected_id %}on{% endif %}">
+        <div class="rank">{{ c.rank or loop.index }}</div>
+        <div class="body">
+          <div class="title">{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener noreferrer">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</div>
+          <div class="sub"><span class="tag">{{ c.platform }}</span>
+            {% for k, v in c.extra.items() %}<span>{{ k }} {{ v }}</span>{% endfor %}</div>
+        </div>
+        {% if c.item_id == queue.selected_id %}
+          <span class="picked">선택됨</span>
+        {% else %}
+          <form method="post" action="/d/{{ queue.date }}/select"><input type="hidden" name="item_id" value="{{ c.item_id }}"><button class="ghost">이걸로</button></form>
+        {% endif %}
+      </li>
+      {% else %}
+      <li class="none">후보가 없어요.</li>
+      {% endfor %}
+    </ol>
+
+    <h2>② 분석 노트</h2>
+    {% if analysis %}<pre class="note">{{ analysis }}</pre>
+    {% else %}<p class="hint">분석 노트가 아직 없어요 (vault/분석/{{ queue.date }}-{{ queue.selected_id }}.md).</p>{% endif %}
+
+    <h2>③ 사람 한 줄 <small>(선택)</small></h2>
+    <form method="post" action="/d/{{ queue.date }}/human-line" class="row">
+      <label class="sr" for="hl">사람 한 줄</label>
+      <input id="hl" name="human_line" maxlength="200" value="{{ human_line }}" placeholder="직접 써 본 느낌이 있으면 한 줄 (없으면 비워 두기)">
+      <button>저장</button>
+    </form>
+  </section>
+
+  <section class="col right" aria-labelledby="h-out">
+    <h2 id="h-out">④ 완성본</h2>
+    <div class="media">
+      <div class="phone">
+        {% if media.video %}<video src="/files/{{ queue.date }}/video_9x16.mp4" controls playsinline></video>
+        {% else %}<div class="placeholder">영상 아직 없음<br><small>out/{{ queue.date }}/video_9x16.mp4</small></div>{% endif %}
+      </div>
+      <div class="slides">
+        {% for s in media.slides %}<img src="/files/{{ queue.date }}/{{ s }}" alt="카드 {{ loop.index }}" loading="lazy">
+        {% else %}<div class="placeholder small">카드 이미지 아직 없음</div>{% endfor %}
+      </div>
+    </div>
+
+    <form method="post" action="/d/{{ queue.date }}/captions" class="captions">
+      <h3>캡션 {% if not has_captions %}<small>(파일 없음, 저장하면 생김)</small>{% endif %}</h3>
+      {% for p in platforms %}
+      <label for="cap_{{ p }}">{{ p }}</label>
+      <textarea id="cap_{{ p }}" name="cap_{{ p }}" rows="3">{{ captions[p] }}</textarea>
+      {% endfor %}
+      <button>캡션 저장</button>
+    </form>
+
+    <form method="post" action="/d/{{ queue.date }}/publish" class="publish" id="publish">
+      <h2>⑤ 게시 <span class="badge">시험 모드: 실제로 올리지 않음</span></h2>
+      <table>
+        <thead><tr><th>올릴 곳</th><th>공개 범위</th></tr></thead>
+        <tbody>
+        {% for p in platforms %}
+        <tr>
+          <td><label><input type="checkbox" name="pub_{{ p }}"> {{ p }}</label></td>
+          <td><select name="privacy_{{ p }}" aria-label="{{ p }} 공개 범위">
+            <option value="" selected disabled>고르세요</option>
+            {% for k, label in privacy_labels.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+          </select></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <label class="consent"><input type="checkbox" name="consent"> 영상·캡션을 직접 확인했고, 이 내용으로 게시하는 데 동의합니다.</label>
+      <button class="primary">게시(시험)</button>
+      {% if publish_log %}<details><summary>게시 기록</summary><pre class="note">{{ publish_log }}</pre></details>{% endif %}
+    </form>
+  </section>
+</main>
+{% endblock %}
