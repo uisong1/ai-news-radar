@@ -8,8 +8,8 @@ MIN_AGE_HOURS = 6
 MAX_AGE_HOURS = 72
 
 # 최소값 (작은 계정의 우연 제외)
-MIN_VIEWS = {"YouTube": 50_000}
-MIN_POINTS = {"HN": 100}
+MIN_VIEWS = {"YouTube": 50_000, "Instagram": 100_000}
+MIN_POINTS = {"HN": 100, "X": 500}   # HN 점수, X 좋아요
 
 # 점수 가중치
 WEIGHT_RATIO = 0.5
@@ -59,3 +59,13 @@ VERIFY_MAX_BYTES = 2_000_000
 VERIFY_MAX_CHARS = 30_000
 MIN_FACTS_FOR_SCRIPT = 2     # 확인된 사실이 이보다 적으면 대본을 만들지 않는다
 AVOID_RECENT_STRUCTURES = 2  # 직전 N편과 같은 구조 유형은 피한다
+
+# P2: X (사용량 과금, 글 1개 읽기 $0.005)
+# 매일 한 번, 게시 후 6~30시간 된 글만 한 번씩 읽는다 → 같은 글을 다시 사지 않음
+X_WINDOW_HOURS = (6, 30)
+X_MAX_RESULTS = 10            # 계정당 한 번에 최대 (API 최소 5)
+X_HISTORY = 20                # 평소 기준(중앙값)에 쓰는 지난 글 수
+
+# P2: 인스타 (Graph API Business Discovery, 공식, 0원)
+GRAPH_VERSION = "v25.0"
+IG_MEDIA_LIMIT = 15

@@ -21,6 +21,7 @@ class Item:
     comments: int | None = None
     duration_s: int | None = None
     author_median_views: float | None = None
+    author_median_likes: float | None = None   # 조회수가 없는 글(인스타 사진 등)의 평소 기준
 
 
 def make_item_id(platform: str, raw_id: str) -> str:

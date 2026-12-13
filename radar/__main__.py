@@ -3,7 +3,7 @@
   python -m radar analyze [--vault vault] [--date YYYY-MM-DD] [--id yt-…] [--force]
   python -m radar script  [--date YYYY-MM-DD]   (분석 → 사실 확인 → scripts/날짜.md)
 
-YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. analyze는 GEMINI_API_KEY가 필요하다.
+YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. X_BEARER_TOKEN, IG_USER_ID+IG_ACCESS_TOKEN도 있을 때만 쓴다. analyze는 GEMINI_API_KEY가 필요하다.
 """
 import argparse
 import os
@@ -15,6 +15,8 @@ from radar import settings
 from radar.score import score_items
 from radar.select import filter_items, pick
 from radar.sources.hn import fetch_hn
+from radar.sources.instagram import fetch_instagram
+from radar.sources.x import fetch_x, load_cache, save_cache
 from radar.sources.youtube import fetch_youtube
 from radar import analyze
 from radar.run_script import make_script
@@ -24,14 +26,32 @@ from radar.vault import (existing_selection, note_path, parse_rows, recent_histo
 from radar.watchlist import load_handles
 
 
+X_CACHE = Path("sources/x_cache.json")
+
+
+def _env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def collect_x(now: datetime, watchlist: Path) -> list:
+    token, handles = _env("X_BEARER_TOKEN"), load_handles(watchlist, "x")
+    if not token or not handles:
+        return []
+    items, cache = fetch_x(handles, token, now, load_cache(X_CACHE))
+    save_cache(X_CACHE, cache)
+    return items
+
+
 def collect_all(now: datetime, watchlist: Path) -> list:
     items = []
-    key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    if key:
-        items += fetch_youtube(load_handles(watchlist, "youtube"), key, now)
+    if _env("YOUTUBE_API_KEY"):
+        items += fetch_youtube(load_handles(watchlist, "youtube"), _env("YOUTUBE_API_KEY"), now)
     else:
         print("[안내] YOUTUBE_API_KEY가 없어 YouTube는 건너뜁니다.", file=sys.stderr)
     items += fetch_hn(now)
+    items += collect_x(now, watchlist)
+    if _env("IG_USER_ID") and _env("IG_ACCESS_TOKEN"):
+        items += fetch_instagram(load_handles(watchlist, "instagram"), _env("IG_USER_ID"), _env("IG_ACCESS_TOKEN"))
     return items
 
 

@@ -47,9 +47,12 @@ def median_or_none(values) -> float | None:
 
 
 def outlier_ratio(item: Item) -> float | None:
-    if item.views is None or not item.author_median_views:
-        return None
-    return item.views / item.author_median_views
+    """조회수 기준 배수, 조회수가 없으면 좋아요 기준 배수. 둘 다 없으면(HN) None."""
+    if item.views is not None and item.author_median_views:
+        return item.views / item.author_median_views
+    if item.likes is not None and item.author_median_likes:
+        return item.likes / item.author_median_likes
+    return None
 
 
 def velocity(item: Item, now: datetime) -> float:
@@ -89,6 +92,8 @@ def _reason(ratio, cross, item, now) -> str:
         parts.append(f"{mark}평소의 {ratio:.1f}배")
     if item.platform == "HN":
         parts.append(f"HN {item.likes}점·댓글 {item.comments or 0}")
+    elif item.views is None and item.likes is not None:
+        parts.append(f"좋아요 {item.likes}")
     if cross:
         parts.append("다른 플랫폼에서도 화제")
     parts.append(f"게시 {age_hours(item, now):.0f}시간 전")
