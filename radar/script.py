@@ -44,7 +44,7 @@ def parse_script(data: dict, human_line: str) -> Script:
         raise ValueError(f"카드는 글 {CARD_COUNT}장이어야 함")
     if not isinstance(narration, list) or len(narration) != CARD_COUNT:
         raise ValueError("내레이션 수가 카드 수와 다름")
-    too_long = [i + 1 for i, c in enumerate(cards) if len(c.strip()) > MAX_CARD_CHARS]
+    too_long = [i + 1 for i, c in enumerate(cards) if len(c.replace("**", "").strip()) > MAX_CARD_CHARS]
     if too_long:
         raise ValueError(f"카드 문구가 {MAX_CARD_CHARS}자를 넘음: {too_long}")
     if not human_line.strip() and any(FIRST_PERSON_RE.search(t) for t in cards + narration if isinstance(t, str)):
