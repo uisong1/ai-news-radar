@@ -1,0 +1,78 @@
+import shutil
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from dashboard.app import create_app  # noqa: E402
+
+SAMPLE = Path(__file__).resolve().parents[2] / "dashboard" / "sample"
+DAY = "2026-12-21"
+
+
+@pytest.fixture
+def root(tmp_path):
+    shutil.copytree(SAMPLE, tmp_path, dirs_exist_ok=True)
+    return tmp_path
+
+
+@pytest.fixture
+def client(root):
+    return TestClient(create_app(root))
+
+
+def test_index_redirects_to_latest(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/d/{DAY}"
+
+
+def test_empty_root_shows_hint(tmp_path):
+    r = TestClient(create_app(tmp_path)).get("/")
+    assert r.status_code == 200 and "아직 수집 결과가 없어요" in r.text
+
+
+def test_day_page_shows_candidates_analysis_and_dry_run(client):
+    r = client.get(f"/d/{DAY}")
+    assert r.status_code == 200
+    assert "회의록을 자동으로 정리" in r.text
+    assert "회의록 자동 정리 도구 분석" in r.text
+    assert "시험 모드" in r.text
+
+
+def test_bad_date_is_404(client):
+    assert client.get("/d/..%2F..").status_code == 404
+    assert client.get("/d/2026-13-01").status_code == 404
+
+
+def test_select_changes_frontmatter(client, root):
+    r = client.post(f"/d/{DAY}/select", data={"item_id": "hn-demo002"}, follow_redirects=False)
+    assert r.status_code == 303
+    text = (root / "vault" / "수집" / f"{DAY}.md").read_text(encoding="utf-8")
+    assert "selected: hn-demo002" in text
+    assert client.post(f"/d/{DAY}/select", data={"item_id": "nope"}).status_code == 400
+
+
+def test_save_captions_and_human_line(client, root):
+    client.post(f"/d/{DAY}/captions", data={"cap_X": "새 캡션"})
+    caps = (root / "out" / DAY / "captions.md").read_text(encoding="utf-8")
+    assert "## X\n\n새 캡션" in caps
+    client.post(f"/d/{DAY}/human-line", data={"human_line": "써 보니\n좋다"})
+    assert (root / "out" / DAY / "human_line.txt").read_text(encoding="utf-8") == "써 보니 좋다\n"
+
+
+def test_publish_rejects_without_consent_and_logs_dry_run(client, root):
+    log = root / "out" / DAY / "publish_log.md"
+    r = client.post(f"/d/{DAY}/publish", data={"pub_YouTube": "on", "privacy_YouTube": "private"},
+                    follow_redirects=False)
+    assert "err=" in r.headers["location"] and not log.exists()
+    client.post(f"/d/{DAY}/publish", data={
+        "pub_YouTube": "on", "privacy_YouTube": "private", "consent": "on"})
+    assert "시험 게시(업로드 안 함)" in log.read_text(encoding="utf-8")
+
+
+def test_files_serves_media_only(client):
+    assert client.get(f"/files/{DAY}/carousel/01.png").status_code == 200
+    assert client.get(f"/files/{DAY}/captions.md").status_code == 404
+    assert client.get(f"/files/{DAY}/..%2F..%2Fvault%2F%EC%88%98%EC%A7%91%2F{DAY}.md").status_code == 404
