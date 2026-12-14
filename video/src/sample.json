@@ -1,7 +1,8 @@
 {
  "durationInFrames": 668,
  "audio": null,
- "accent": "#2F5BEA",
+ "accent": "#C6FF3D",
+ "theme": "neon",
  "scenes": [
   {
    "type": "hook",

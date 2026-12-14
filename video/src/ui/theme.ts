@@ -28,7 +28,6 @@ const FONTS: Array<[string, string, string]> = [
   ['DoHyeon', 'fonts/DoHyeon-Regular.ttf', '400'],
   ['GothicA1', 'fonts/GothicA1-ExtraBold.ttf', '800'],
   ['Jua', 'fonts/Jua-Regular.ttf', '400'],
-  ['GasoekOne', 'fonts/GasoekOne-Regular.ttf', '400'],
 ];
 export const fontsReady = Promise.all(FONTS.map(([family, url, weight]) => loadFont({family, url: staticFile(url), weight})));
 

@@ -25,7 +25,7 @@ const Progress: React.FC<{accent: string}> = ({accent}) => {
 };
 
 export const Short: React.FC<ShortProps> = ({audio, theme, scenes, words, source}) => {
-  const t = THEMES[theme ?? ''] ?? THEMES.blue;
+  const t = THEMES[theme ?? ''] ?? THEMES.neon;
   const accent = t.accent;
   const vars = {...themeVars(t), '--weight': String(t.weight), '--tracking': `${t.tracking}px`} as React.CSSProperties;
   return (

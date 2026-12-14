@@ -16,7 +16,8 @@ from radar.video.timing import CARD_PAD_SEC, build_timeline
 from .scenes import choose_scene, em_terms, find_compare, find_number, lines_of, list_items, segs
 
 FPS = 30
-ACCENT = "#2F5BEA"
+ACCENT = "#C6FF3D"  # video/src/ui/theme.ts THEMES.neon 과 같게
+THEME = "neon"
 HAND_SIGNATURE = "오늘의 AI 한 장"
 TAIL_SEC = 0.6
 WordTimes = list[tuple[str, float, float]]  # (단어, 시작초, 끝초) 카드 안에서의 시각
@@ -128,6 +129,7 @@ def build_props(
         "durationInFrames": scenes[-1]["from"] + scenes[-1]["duration"],
         "audio": audio,
         "accent": accent,
+        "theme": THEME,
         "scenes": scenes,
         "words": words,
         "source": source_line(script.sources, script.meta.get("basis", "")),
