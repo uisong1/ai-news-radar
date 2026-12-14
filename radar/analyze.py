@@ -4,6 +4,8 @@ YouTube는 URL을 영상 그대로 넘기고, 그 밖의 글은 제목·링크·
 API: Gemini Interactions (POST /v1beta/interactions, 헤더 x-goog-api-key).
 """
 import json
+import time
+import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -54,14 +56,24 @@ def extract_text(resp: dict) -> str:
     raise ValueError("응답에서 글을 찾지 못함")
 
 
-def call_gemini(body: dict, key: str) -> dict:
-    req = urllib.request.Request(
-        INTERACTIONS_URL, data=json.dumps(body).encode("utf-8"), method="POST",
-        headers={"x-goog-api-key": key, "Content-Type": "application/json",
-                 "User-Agent": settings.USER_AGENT},
-    )
-    with urllib.request.urlopen(req, timeout=settings.ANALYSIS_TIMEOUT) as resp:
-        return json.load(resp)
+RETRY_STATUSES = (429, 500, 503)
+
+
+def call_gemini(body: dict, key: str, retries: int = 3, sleep=time.sleep) -> dict:
+    """일시 오류(429·500·503)는 10초, 20초 … 기다렸다 다시 시도한다."""
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(
+            INTERACTIONS_URL, data=json.dumps(body).encode("utf-8"), method="POST",
+            headers={"x-goog-api-key": key, "Content-Type": "application/json",
+                     "User-Agent": settings.USER_AGENT},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=settings.ANALYSIS_TIMEOUT) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRY_STATUSES or attempt == retries:
+                raise
+            sleep(10 * (attempt + 1))
 
 
 def render_analysis(day: date, row: dict[str, str], model: str, body_md: str) -> str:

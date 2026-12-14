@@ -80,3 +80,34 @@ def test_analyze_cli_writes_note_for_selected_item(tmp_path, monkeypatch):
 def test_analyze_cli_needs_key(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     assert cli.main(["analyze", "--vault", str(tmp_path)]) == 1
+
+
+def test_call_gemini_retries_on_503(monkeypatch):
+    import io
+    import urllib.error
+    from radar import analyze
+
+    calls = []
+
+    def fake_urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(req.full_url, 503, "busy", {}, None)
+        return io.BytesIO(b'{"ok": 1}')
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    assert analyze.call_gemini({}, "k", sleep=lambda s: None) == {"ok": 1}
+    assert len(calls) == 3
+
+
+def test_call_gemini_does_not_retry_on_400(monkeypatch):
+    import urllib.error
+    import pytest
+    from radar import analyze
+
+    def fake_urlopen(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 400, "bad", {}, None)
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(urllib.error.HTTPError):
+        analyze.call_gemini({}, "k", sleep=lambda s: None)
