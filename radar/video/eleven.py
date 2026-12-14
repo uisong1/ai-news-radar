@@ -62,6 +62,12 @@ def main(argv: list[str] | None = None) -> int:
     query = urllib.parse.urlencode({"language": "ko", "page_size": 30})
     try:
         voices = pick_voices(json.loads(_req(f"{API}/shared-voices?{query}", key)), args.n)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:300]
+        print(f"[오류] 목소리 목록 실패: HTTP {exc.code} {detail}", file=sys.stderr)
+        if exc.code == 401:
+            print("  → 키가 틀렸거나, 키 권한에 Voices(읽기)·Text to Speech가 꺼져 있음", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as exc:
         print(f"[오류] 목소리 목록 실패: {exc}", file=sys.stderr)
         return 1
