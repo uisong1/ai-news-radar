@@ -30,9 +30,18 @@ def parse_categories(reply: dict, ids: set[str]) -> dict[str, str]:
     return out
 
 
-def keep_on_topic(scored: list[Scored], categories: dict[str, str]) -> list[Scored]:
-    """분류가 release·howto인 것만. 분류가 빠진 글은 남긴다 (모델이 빼먹은 것을 버리지 않게)."""
-    return [s for s in scored if categories.get(s.item.item_id, "release") in settings.CLASSIFY_KEEP]
+def keep_on_topic(scored: list[Scored], categories: dict[str, str], want: int = 0) -> list[Scored]:
+    """분류가 release·howto인 것. 분류가 빠진 글은 남긴다 (모델이 빼먹은 것을 버리지 않게).
+    그래도 want개가 안 되면 other를 점수순으로 채운다. drama는 끝까지 뺀다."""
+    def cat(s):
+        return categories.get(s.item.item_id, "release")
+    kept = {id(s) for s in scored if cat(s) in settings.CLASSIFY_KEEP}
+    for s in scored:
+        if len(kept) >= want:
+            break
+        if cat(s) == "other":
+            kept.add(id(s))
+    return [s for s in scored if id(s) in kept]
 
 
 def filter_on_topic(scored: list[Scored], key: str, model: str, ask=None) -> list[Scored]:
@@ -46,8 +55,9 @@ def filter_on_topic(scored: list[Scored], key: str, model: str, ask=None) -> lis
         print(f"[경고] 소재 분류 실패, 거르지 않고 진행: {type(exc).__name__}", file=sys.stderr)
         return scored
     categories = parse_categories(reply, {s.item.item_id for s in pool})
-    dropped = [s.item.item_id for s in pool if s not in keep_on_topic([s], categories)]
+    kept = keep_on_topic(pool, categories, settings.TOP_N)
+    dropped = [f"{s.item.item_id}({categories.get(s.item.item_id)})" for s in pool if s not in kept]
     if dropped:
         print(f"소재 분류로 뺌 {len(dropped)}개: {', '.join(dropped)}")
     # 분류가 됐으면 분류한 글만 돌려준다 (분류 안 된 아래쪽 글이 빈자리를 채우지 않게)
-    return keep_on_topic(pool, categories)
+    return kept
