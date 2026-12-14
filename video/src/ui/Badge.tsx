@@ -1,6 +1,6 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {pop} from './anim';
-import {FONT, INK} from './theme';
+import {FONT, INK, CARD} from './theme';
 
 /** 제품 이름 배지(로고 그림 대신 글자). connector면 아래로 선이 이어진다. */
 export const Badge: React.FC<{text: string; accent: string; top: number; connector?: number; delay?: number}> = ({
@@ -15,11 +15,11 @@ export const Badge: React.FC<{text: string; accent: string; top: number; connect
         style={{
           transform: `translateY(${(1 - s) * 30}px) scale(${0.9 + 0.1 * s})`,
           opacity: s,
-          background: '#fff',
+          background: CARD,
           borderRadius: 22,
           padding: '20px 44px',
           fontFamily: FONT,
-          fontWeight: 700,
+          fontWeight: 'var(--weight)' as unknown as number,
           fontSize: 46,
           letterSpacing: 2,
           color: INK,

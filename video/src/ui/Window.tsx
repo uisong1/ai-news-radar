@@ -1,7 +1,7 @@
 import {Img, interpolate, staticFile, useCurrentFrame, useVideoConfig, Easing} from 'remotion';
 import type {Box} from '../types';
 import {pop} from './anim';
-import {FONT} from './theme';
+import {FONT, CARD} from './theme';
 
 const W = 900;
 const BAR = 72;
@@ -34,7 +34,7 @@ export const Window: React.FC<{image: string; url: string; accent: string; top: 
       style={{
         position: 'absolute', top, left: (1080 - W) / 2, width: W, height,
         transform: `translateY(${(1 - s) * 80}px) scale(${0.92 + 0.08 * s})`, opacity: s,
-        background: '#fff', borderRadius: 32, overflow: 'hidden',
+        background: CARD, borderRadius: 32, overflow: 'hidden',
         boxShadow: `0 40px 90px rgba(20,23,40,0.22), 0 0 0 3px ${accent}33, 0 0 60px ${accent}22`,
       }}
     >
@@ -42,7 +42,7 @@ export const Window: React.FC<{image: string; url: string; accent: string; top: 
         {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => (
           <div key={c} style={{width: 22, height: 22, borderRadius: 11, background: c}} />
         ))}
-        <div style={{marginLeft: 24, background: '#fff', borderRadius: 12, padding: '8px 24px', fontFamily: FONT, fontSize: 26, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 640}}>
+        <div style={{marginLeft: 24, background: CARD, borderRadius: 12, padding: '8px 24px', fontFamily: FONT, fontSize: 26, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 640}}>
           {url}
         </div>
       </div>

@@ -17,6 +17,7 @@ export type ShortProps = {
   durationInFrames: number;
   audio: string | null;
   accent: string;
+  theme?: string; // ui/theme.ts THEMES 이름
   scenes: Scene[];
   words: Word[];
   source: string;

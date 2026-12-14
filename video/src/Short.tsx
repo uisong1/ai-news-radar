@@ -2,7 +2,7 @@ import {AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame,
 import type {Scene, ShortProps} from './types';
 import {Background} from './ui/Background';
 import {Captions} from './ui/Caption';
-import {FONT, MUTE} from './ui/theme';
+import {FONT, MUTE, THEMES, themeVars} from './ui/theme';
 import {Compare, Hook, List, NumberScene, Outro, Screen, Text} from './scenes/Scenes';
 
 const SceneView: React.FC<{scene: Scene; accent: string}> = ({scene, accent}) => {
@@ -24,8 +24,12 @@ const Progress: React.FC<{accent: string}> = ({accent}) => {
   return <div style={{position: 'absolute', left: 0, bottom: 0, height: 12, width: w, background: accent}} />;
 };
 
-export const Short: React.FC<ShortProps> = ({audio, accent, scenes, words, source}) => (
-  <AbsoluteFill>
+export const Short: React.FC<ShortProps> = ({audio, theme, scenes, words, source}) => {
+  const t = THEMES[theme ?? ''] ?? THEMES.blue;
+  const accent = t.accent;
+  const vars = {...themeVars(t), '--weight': String(t.weight), '--tracking': `${t.tracking}px`} as React.CSSProperties;
+  return (
+  <AbsoluteFill style={vars}>
     <Background accent={accent} />
     {scenes.map((scene, i) => (
       <Sequence key={i} from={scene.from} durationInFrames={scene.duration}>
@@ -39,4 +43,5 @@ export const Short: React.FC<ShortProps> = ({audio, accent, scenes, words, sourc
     <Progress accent={accent} />
     {audio && <Audio src={staticFile(audio)} />}
   </AbsoluteFill>
-);
+  );
+};

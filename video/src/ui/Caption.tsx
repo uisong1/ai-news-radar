@@ -50,9 +50,10 @@ const CaptionPage: React.FC<{page: Page; accent: string}> = ({page, accent}) => 
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const s = pop(frame, fps, 0, 12);
-  const stroke = '0 5px 0 #fff, 0 -5px 0 #fff, 5px 0 0 #fff, -5px 0 0 #fff, 4px 4px 0 #fff, -4px -4px 0 #fff, 4px -4px 0 #fff, -4px 4px 0 #fff, 0 14px 30px rgba(0,0,0,0.18)';
+  const S = 'var(--stroke)';
+  const stroke = `0 5px 0 ${S}, 0 -5px 0 ${S}, 5px 0 0 ${S}, -5px 0 0 ${S}, 4px 4px 0 ${S}, -4px -4px 0 ${S}, 4px -4px 0 ${S}, -4px 4px 0 ${S}, 0 14px 30px rgba(0,0,0,0.18)`;
   return (
-    <div style={{position: 'absolute', left: 40, right: 40, top: 1440, textAlign: 'center', fontFamily: FONT, fontWeight: 700, fontSize: 104, letterSpacing: -2, wordBreak: 'keep-all', color: INK, textShadow: stroke, transform: `scale(${0.85 + 0.15 * s})`, opacity: Math.min(1, s * 1.5)}}>
+    <div style={{position: 'absolute', left: 40, right: 40, top: 1440, textAlign: 'center', fontFamily: FONT, fontWeight: 'var(--weight)' as unknown as number, fontSize: 104, letterSpacing: 'var(--tracking)', wordBreak: 'keep-all', color: INK, textShadow: stroke, transform: `scale(${0.85 + 0.15 * s})`, opacity: Math.min(1, s * 1.5)}}>
       {page.words.map((w, i) => (
         <span key={i} style={{color: w.em ? accent : INK}}>
           {w.text}

@@ -1,5 +1,5 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {BG, LINE} from './theme';
+import {BG, LINE, GLOW} from './theme';
 
 const CELL = 72;
 
@@ -22,7 +22,7 @@ export const Background: React.FC<{accent: string}> = ({accent}) => {
           backgroundPosition: `0px ${shift}px`,
         }}
       />
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 42%, rgba(255,255,255,0.92), rgba(244,243,239,0) 68%)'}} />
+      <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 42%, ${GLOW}, transparent 68%)`}} />
       {[plus(56, 1800), plus(980, 1800), plus(56, 80), plus(980, 80)]}
     </AbsoluteFill>
   );
