@@ -1,0 +1,465 @@
+{
+ "durationInFrames": 668,
+ "audio": null,
+ "accent": "#2F5BEA",
+ "scenes": [
+  {
+   "type": "hook",
+   "lines": [
+    [
+     {
+      "text": "회의록,",
+      "em": false
+     }
+    ],
+    [
+     {
+      "text": "아직도 ",
+      "em": false
+     },
+     {
+      "text": "손으로",
+      "em": true
+     },
+     {
+      "text": " 쓰세요?",
+      "em": false
+     }
+    ]
+   ],
+   "badge": "MeetNote AI (예시)",
+   "from": 0,
+   "duration": 83
+  },
+  {
+   "type": "text",
+   "lines": [
+    [
+     {
+      "text": "녹음만 올리면",
+      "em": false
+     }
+    ],
+    [
+     {
+      "text": "요약",
+      "em": true
+     },
+     {
+      "text": "과 ",
+      "em": false
+     },
+     {
+      "text": "할 일",
+      "em": true
+     },
+     {
+      "text": "이 끝",
+      "em": false
+     }
+    ]
+   ],
+   "note": null,
+   "from": 83,
+   "duration": 127
+  },
+  {
+   "type": "list",
+   "title": [
+    {
+     "text": "이런 게 돼요",
+     "em": false
+    }
+   ],
+   "items": [
+    "회의 요약 자동 작성",
+    "할 일과 담당자 정리",
+    "한국어 회의 지원"
+   ],
+   "from": 210,
+   "duration": 134
+  },
+  {
+   "type": "number",
+   "value": 300.0,
+   "prefix": "",
+   "suffix": "분",
+   "decimals": 0,
+   "label": [
+    {
+     "text": "무료로 한 달 ",
+     "em": false
+    },
+    {
+     "text": "300분",
+     "em": true
+    },
+    {
+     "text": "까지",
+     "em": false
+    }
+   ],
+   "from": 344,
+   "duration": 101
+  },
+  {
+   "type": "screen",
+   "lines": [
+    [
+     {
+      "text": "회의가 끝나면 ",
+      "em": false
+     },
+     {
+      "text": "1분 안에",
+      "em": true
+     },
+     {
+      "text": " 정리",
+      "em": false
+     }
+    ]
+   ],
+   "image": "sample/capture.png",
+   "aspect": 0.75,
+   "url": "example.com/meetnote",
+   "badge": "MeetNote AI (예시)",
+   "note": null,
+   "box": {
+    "x": 0.05,
+    "y": 0.225,
+    "w": 0.55,
+    "h": 0.24
+   },
+   "from": 445,
+   "duration": 122
+  },
+  {
+   "type": "outro",
+   "lines": [
+    [
+     {
+      "text": "다음 회의 때",
+      "em": false
+     }
+    ],
+    [
+     {
+      "text": "바로",
+      "em": true
+     },
+     {
+      "text": " 써 보세요",
+      "em": false
+     }
+    ]
+   ],
+   "script": "오늘의 AI 한 장",
+   "from": 567,
+   "duration": 101
+  }
+ ],
+ "words": [
+  {
+   "text": "회의록,",
+   "startMs": 0,
+   "endMs": 571,
+   "em": false
+  },
+  {
+   "text": "아직도",
+   "startMs": 571,
+   "endMs": 1000,
+   "em": false
+  },
+  {
+   "text": "손으로",
+   "startMs": 1000,
+   "endMs": 1429,
+   "em": true
+  },
+  {
+   "text": "쓰고",
+   "startMs": 1429,
+   "endMs": 1714,
+   "em": false
+  },
+  {
+   "text": "계신가요?",
+   "startMs": 1714,
+   "endMs": 2429,
+   "em": false
+  },
+  {
+   "text": "녹음",
+   "startMs": 2779,
+   "endMs": 3065,
+   "em": false
+  },
+  {
+   "text": "파일만",
+   "startMs": 3065,
+   "endMs": 3493,
+   "em": false
+  },
+  {
+   "text": "올리면",
+   "startMs": 3493,
+   "endMs": 3922,
+   "em": false
+  },
+  {
+   "text": "요약과",
+   "startMs": 3922,
+   "endMs": 4350,
+   "em": true
+  },
+  {
+   "text": "할",
+   "startMs": 4350,
+   "endMs": 4493,
+   "em": true
+  },
+  {
+   "text": "일",
+   "startMs": 4493,
+   "endMs": 4636,
+   "em": true
+  },
+  {
+   "text": "목록을",
+   "startMs": 4636,
+   "endMs": 5065,
+   "em": false
+  },
+  {
+   "text": "자동으로",
+   "startMs": 5065,
+   "endMs": 5636,
+   "em": false
+  },
+  {
+   "text": "만들어",
+   "startMs": 5636,
+   "endMs": 6065,
+   "em": false
+  },
+  {
+   "text": "줍니다.",
+   "startMs": 6065,
+   "endMs": 6636,
+   "em": false
+  },
+  {
+   "text": "회의",
+   "startMs": 6986,
+   "endMs": 7272,
+   "em": false
+  },
+  {
+   "text": "요약,",
+   "startMs": 7272,
+   "endMs": 7700,
+   "em": false
+  },
+  {
+   "text": "할",
+   "startMs": 7700,
+   "endMs": 7843,
+   "em": false
+  },
+  {
+   "text": "일과",
+   "startMs": 7843,
+   "endMs": 8129,
+   "em": false
+  },
+  {
+   "text": "담당자",
+   "startMs": 8129,
+   "endMs": 8557,
+   "em": false
+  },
+  {
+   "text": "정리,",
+   "startMs": 8557,
+   "endMs": 8986,
+   "em": false
+  },
+  {
+   "text": "그리고",
+   "startMs": 8986,
+   "endMs": 9415,
+   "em": false
+  },
+  {
+   "text": "한국어",
+   "startMs": 9415,
+   "endMs": 9843,
+   "em": false
+  },
+  {
+   "text": "회의까지",
+   "startMs": 9843,
+   "endMs": 10415,
+   "em": false
+  },
+  {
+   "text": "지원해요.",
+   "startMs": 10415,
+   "endMs": 11129,
+   "em": false
+  },
+  {
+   "text": "무료",
+   "startMs": 11479,
+   "endMs": 11765,
+   "em": false
+  },
+  {
+   "text": "플랜으로",
+   "startMs": 11765,
+   "endMs": 12336,
+   "em": false
+  },
+  {
+   "text": "한",
+   "startMs": 12336,
+   "endMs": 12479,
+   "em": false
+  },
+  {
+   "text": "달에",
+   "startMs": 12479,
+   "endMs": 12765,
+   "em": false
+  },
+  {
+   "text": "300분까지",
+   "startMs": 12765,
+   "endMs": 13622,
+   "em": true
+  },
+  {
+   "text": "쓸",
+   "startMs": 13622,
+   "endMs": 13765,
+   "em": false
+  },
+  {
+   "text": "수",
+   "startMs": 13765,
+   "endMs": 13908,
+   "em": false
+  },
+  {
+   "text": "있어요.",
+   "startMs": 13908,
+   "endMs": 14479,
+   "em": false
+  },
+  {
+   "text": "공식",
+   "startMs": 14829,
+   "endMs": 15115,
+   "em": false
+  },
+  {
+   "text": "데모를",
+   "startMs": 15115,
+   "endMs": 15543,
+   "em": false
+  },
+  {
+   "text": "보면,",
+   "startMs": 15543,
+   "endMs": 15972,
+   "em": false
+  },
+  {
+   "text": "회의가",
+   "startMs": 15972,
+   "endMs": 16400,
+   "em": false
+  },
+  {
+   "text": "끝나고",
+   "startMs": 16400,
+   "endMs": 16829,
+   "em": false
+  },
+  {
+   "text": "1분",
+   "startMs": 16829,
+   "endMs": 17115,
+   "em": true
+  },
+  {
+   "text": "안에",
+   "startMs": 17115,
+   "endMs": 17400,
+   "em": true
+  },
+  {
+   "text": "정리가",
+   "startMs": 17400,
+   "endMs": 17829,
+   "em": false
+  },
+  {
+   "text": "끝납니다.",
+   "startMs": 17829,
+   "endMs": 18543,
+   "em": false
+  },
+  {
+   "text": "저장해",
+   "startMs": 18893,
+   "endMs": 19322,
+   "em": false
+  },
+  {
+   "text": "두고",
+   "startMs": 19322,
+   "endMs": 19607,
+   "em": false
+  },
+  {
+   "text": "다음",
+   "startMs": 19607,
+   "endMs": 19893,
+   "em": false
+  },
+  {
+   "text": "회의",
+   "startMs": 19893,
+   "endMs": 20179,
+   "em": false
+  },
+  {
+   "text": "때",
+   "startMs": 20179,
+   "endMs": 20322,
+   "em": false
+  },
+  {
+   "text": "바로",
+   "startMs": 20322,
+   "endMs": 20607,
+   "em": true
+  },
+  {
+   "text": "써",
+   "startMs": 20607,
+   "endMs": 20750,
+   "em": false
+  },
+  {
+   "text": "보세요.",
+   "startMs": 20750,
+   "endMs": 21322,
+   "em": false
+  }
+ ],
+ "source": "출처: example.com · 공식 데모 기준"
+}

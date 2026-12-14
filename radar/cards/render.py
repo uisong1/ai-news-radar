@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from PIL import Image, ImageDraw, ImageFont
 
 from . import style
-from .layout import Card, fit_font_size
+from .layout import Card, fit_font_size, strip_marks
 
 
 @lru_cache(maxsize=32)
@@ -58,7 +58,7 @@ def render_card(card: Card, total: int, variant: str, sources: tuple[str, ...],
         bottom -= 110
     sizes = style.TITLE_SIZES if card.number == 1 else style.BODY_SIZES
     box_w = style.WIDTH - 2 * style.MARGIN_X
-    size, lines = fit_font_size(card.text, (box_w, bottom - style.TEXT_TOP), sizes,
+    size, lines = fit_font_size(strip_marks(card.text), (box_w, bottom - style.TEXT_TOP), sizes,
                                 _measure_for, style.LINE_SPACING)
     font = _font(str(style.FONT_BOLD), size)
     step = size * style.LINE_SPACING

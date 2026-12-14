@@ -83,11 +83,11 @@ tests/motion/
 
 | Task | 내용 | 완료 기준 |
 |---|---|---|
-| M1 | Remotion 장면 6종 + 공통 UI, 정지 화면으로 확인 | 예시 소재로 6장면 캡처, 사용자 확인 |
-| M2 | `scenes.py` 장면 고르기 규칙, 강조 단어 읽기 | pytest |
-| M3 | `props.py` 대본·음성 → props JSON | pytest |
-| M4 | `timeline.py` + Google TTS 단어 시각(mock 테스트) | pytest |
-| M5 | `build.py` 합성, 예시 소재 30~45초 영상 | 사용자가 보고 "좋다" |
+| M1 ✅ | Remotion 장면 6종 + 공통 UI, 정지 화면으로 확인 | 예시 소재로 6장면 캡처, 사용자 확인 |
+| M2 ✅ | `scenes.py` 장면 고르기 규칙, 강조 단어 읽기 | pytest |
+| M3 ✅ | `props.py` 대본·음성 → props JSON | pytest |
+| M4 ✅(Google 단어 시각은 키 받은 뒤 실측) | `timeline.py` + Google TTS 단어 시각(mock 테스트) | pytest |
+| M5 ✅(무음 미리보기까지) | `build.py` 합성, 예시 소재 30~45초 영상 | 사용자가 보고 "좋다" |
 | M6 | 맥에서 렌더 시간 측정 | 1편 3분 이하(제안값) |
 | M7 | P4 대본 형식에 `> 장면:`·`**강조**` 추가 합의(파이프라인 스레드) | 대본 1편이 그대로 들어감 |
 
@@ -101,3 +101,17 @@ tests/motion/
 - **D4 Pillow 카드: 남김.** 썸네일·인스타 캐러셀용.
 - **D5 커서: 좌표가 있으면 커서 + 강조 상자, 없으면 화면 확대.** 좌표는 P4가 캡처할 때 Gemini에게 "강조할 곳" 상자를 받아 대본에 적음(파이프라인 스레드와 형식 합의). 그전까지는 확대만.
 - **D6 장면 길이: 참고 영상처럼 빠르게.** 카드 하나(5~8초)를 장면 1개로 하되, 안에서 2초마다 변화(확대·다음 줄·강조)를 줘서 화면이 2초 넘게 멈춰 있지 않게.
+
+## 구현 기록 (2026-12-14)
+
+- `video/`(Remotion 4.0.549, React 19) + `radar/motion/`(scenes·props·build). 장면 7종(hook·text·screen·number·list·compare·outro), 단어 자막, 진행 막대, 모눈 배경, 손글씨 서명(나눔손글씨 붓, OFL).
+- 대본 추가 문법(선택): 문구에 `**강조**`, 카드에 `> 장면: number`, `> 강조: x,y,w,h`(캡처 기준 0~1). 없으면 규칙으로 고름.
+- 클라우드 컨테이너 렌더 시간: 22초 영상 약 1분 30초(CPU 4개). 맥은 더 빠를 것으로 예상(M6 측정 남음).
+- 실행:
+  ```bash
+  cd video && npm ci && cd ..           # 처음 한 번
+  RADAR_TTS=silent python -m radar.motion 2026-12-21 --root dashboard/sample   # 무음 미리보기
+  RADAR_TTS=google GOOGLE_TTS_API_KEY=... python -m radar.motion 날짜          # 실제
+  cd video && npx remotion studio       # 브라우저에서 장면 미리보기·수정
+  ```
+- 남은 것: M6(맥 렌더 시간), M7(P4 대본에 `**강조**`·`> 장면:`·`> 강조:` 넣기, 파이프라인 스레드), Google TTS 키.

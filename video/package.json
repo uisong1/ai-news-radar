@@ -1,0 +1,21 @@
+{
+  "name": "radar-video",
+  "private": true,
+  "description": "오늘의 AI 한 장 쇼츠 렌더러 (Remotion). docs/plans/motion-video.plan.md",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -92,3 +92,58 @@ def synthesize(text: str, out: Path, provider: str) -> float:
     else:
         raise TTSError(f"모르는 TTS 제공자: {provider}")
     return wav_duration(out)
+
+
+# ---------- 단어 시각 (영상 v2 단어 자막용) ----------
+
+GOOGLE_BETA_URL = "https://texttospeech.googleapis.com/v1beta1/text:synthesize"
+WordTimes = list[tuple[str, float, float]]
+
+
+def ssml_with_marks(words: list[str]) -> str:
+    """단어마다 앞에 <mark name="i"/>, 끝에 <mark name="end"/>."""
+    from xml.sax.saxutils import escape
+
+    body = " ".join(f'<mark name="{i}"/>{escape(w)}' for i, w in enumerate(words))
+    return f'<speak>{body}<mark name="end"/></speak>'
+
+
+def word_times_from_timepoints(words: list[str], payload: dict) -> WordTimes | None:
+    """응답 timepoints → (단어, 시작, 끝). 빠진 표시가 있으면 None(글자 수 비율로 대신)."""
+    points = payload.get("timepoints") if isinstance(payload, dict) else None
+    if not isinstance(points, list):
+        return None
+    at = {}
+    for p in points:
+        if isinstance(p, dict) and isinstance(p.get("timeSeconds"), (int, float)):
+            at[str(p.get("markName"))] = float(p["timeSeconds"])
+    names = [str(i) for i in range(len(words))] + ["end"]
+    if any(n not in at for n in names):
+        return None
+    return [(w, round(at[names[i]], 3), round(at[names[i + 1]], 3)) for i, w in enumerate(words)]
+
+
+def _google_words(text: str, out: Path) -> WordTimes | None:
+    words = text.split()
+    body = google_request_body(text, os.environ.get("RADAR_TTS_VOICE", DEFAULT_GOOGLE_VOICE))
+    body["input"] = {"ssml": ssml_with_marks(words)}
+    body["enableTimePointing"] = ["SSML_MARK"]
+    req = urllib.request.Request(
+        GOOGLE_BETA_URL, data=json.dumps(body).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json",
+                 "X-Goog-Api-Key": os.environ["GOOGLE_TTS_API_KEY"]})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TTSError(f"Google TTS 호출 실패: {exc}") from exc
+    out.write_bytes(decode_google_response(payload))
+    return word_times_from_timepoints(words, payload)
+
+
+def synthesize_words(text: str, out: Path, provider: str) -> tuple[float, WordTimes | None]:
+    """음성 + (가능하면) 단어 시각. google만 단어 시각을 준다."""
+    if provider == "google":
+        times = _google_words(text, out)
+        return wav_duration(out), times
+    return synthesize(text, out, provider), None

@@ -22,6 +22,27 @@ _HEADING_RE = re.compile(r"^##\s*카드\s*(\d+)\s*$")
 _IMAGE_RE = re.compile(r"^!\[[^\]]*\]\(([^)\s]+)\)\s*$")
 _NOTE_RE = re.compile(r"^\((" + "|".join(BASIS_NOTES) + r")\)\s*$")
 _NARRATION_RE = re.compile(r"^>\s*내레이션\s*:\s*(.*)$")
+_SCENE_RE = re.compile(r"^>\s*장면\s*:\s*([A-Za-z0-9가-힣_-]+)\s*$")
+_BOX_RE = re.compile(r"^>\s*강조\s*:\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*$")
+_MARK_RE = re.compile(r"\*\*(.+?)\*\*")
+
+
+def strip_marks(text: str) -> str:
+    """`**강조**` 표시를 지운 글."""
+    return _MARK_RE.sub(r"\1", text)
+
+
+def split_marks(text: str) -> list[tuple[str, bool]]:
+    """`**강조**` 표시로 나눈 (글, 강조 여부) 조각들."""
+    parts, pos = [], 0
+    for m in _MARK_RE.finditer(text):
+        if m.start() > pos:
+            parts.append((text[pos:m.start()], False))
+        parts.append((m.group(1), True))
+        pos = m.end()
+    if pos < len(text):
+        parts.append((text[pos:], False))
+    return parts
 
 
 @dataclass(frozen=True)
@@ -31,6 +52,8 @@ class Card:
     narration: str
     image: str | None = None
     basis_note: str | None = None
+    scene: str | None = None
+    box: tuple[float, float, float, float] | None = None  # 캡처 기준 0~1 (x, y, w, h)
 
 
 @dataclass(frozen=True)
@@ -59,18 +82,24 @@ def _parse_card(block: str) -> Card | None:
     heading = _HEADING_RE.match(lines[0])
     if not heading:
         return None
-    text_lines, narration, image, note = [], "", None, None
+    text_lines, narration, image, note, scene, box = [], "", None, None, None, None
     for line in lines[1:]:
         if m := _NARRATION_RE.match(line):
             narration = m.group(1).strip()
+        elif m := _SCENE_RE.match(line):
+            scene = m.group(1).lower()
+        elif m := _BOX_RE.match(line):
+            vals = tuple(float(v) for v in m.groups())
+            box = vals if all(0 <= v <= 1 for v in vals) else None
         elif m := _IMAGE_RE.match(line):
             image = m.group(1)
         elif m := _NOTE_RE.match(line):
             note = m.group(1)
         elif line.strip():
             text_lines.append(line.strip())
-    return Card(int(heading.group(1)), "\n".join(text_lines), narration or " ".join(text_lines),
-                image, note)
+    text = "\n".join(text_lines)
+    return Card(int(heading.group(1)), text, strip_marks(narration) or strip_marks(" ".join(text_lines)),
+                image, note, scene, box)
 
 
 def parse_script(text: str) -> Script:

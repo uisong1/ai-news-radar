@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from radar.cards.layout import Script
+from radar.cards.layout import Script, strip_marks
 
 PLATFORMS = ("YouTube", "인스타", "틱톡", "X")
 LIMITS = {"YouTube": 5000, "인스타": 2200, "틱톡": 2200}
@@ -48,7 +48,7 @@ def _domains(sources: tuple[str, ...]) -> str:
 
 
 def build_captions(script: Script) -> dict[str, str]:
-    cards = [_one_line(c.text) for c in script.cards]
+    cards = [_one_line(strip_marks(c.text)) for c in script.cards]
     hook, body = cards[0], cards[1:-1]
     basis = script.meta.get("basis", "")
     basis_line = f"({basis})" if basis else ""
