@@ -114,6 +114,6 @@ def test_voices_styles_mode_uses_orus_and_each_style(monkeypatch, tmp_path):
     monkeypatch.setattr(voices, "gemini_synthesize", fake)
     monkeypatch.delenv("RADAR_TTS_STYLE", raising=False)
     assert voices.main(["--styles", "--out", str(tmp_path)]) == 0
-    assert [c[0] for c in calls] == ["Orus"] * 4
+    assert [c[0] for c in calls] == ["Orus"] * 5
     assert [c[1] for c in calls] == [s for _, s in voices.STYLES]
-    assert len(list((tmp_path / "styles-Orus").glob("*.wav"))) == 4
+    assert len(list((tmp_path / "styles-Orus").glob("*.wav"))) == 5
