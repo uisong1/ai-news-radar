@@ -111,7 +111,7 @@ tests/motion/
   ```bash
   cd video && npm ci && cd ..           # 처음 한 번
   RADAR_TTS=silent python -m radar.motion 2026-12-21 --root dashboard/sample   # 무음 미리보기
-  RADAR_TTS=google GOOGLE_TTS_API_KEY=... python -m radar.motion 날짜          # 실제
+  GEMINI_API_KEY=... python -m radar.motion 날짜          # 실제(기본 Gemini TTS, tts-voice.plan.md)
   cd video && npx remotion studio       # 브라우저에서 장면 미리보기·수정
   ```
 - 남은 것: M6(맥 렌더 시간), M7(P4 대본에 `**강조**`·`> 장면:`·`> 강조:` 넣기, 파이프라인 스레드), Google TTS 키.
