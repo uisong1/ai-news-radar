@@ -85,7 +85,7 @@ WATCH_MIN_RATIO = 2.0          # 감시 계정 글은 최소 조회 대신 평�
 ALLOWED_LANGUAGES = ("en",)    # 플랫폼 언어 코드가 있으면 이것만
 MAX_NON_ASCII_LETTERS = 0.1    # 언어 코드가 없으면 제목 글자 중 비ASCII 글자 비율 상한
 CROSS_POOL = 50                # 교차 화제는 1차 점수 상위 이 안에서만 본다
-CLASSIFY_POOL = 20             # Gemini 소재 분류에 넘길 개수
+CLASSIFY_POOL = 30             # Gemini 소재 분류에 넘길 개수
 CLASSIFY_KEEP = ("release", "howto")   # 도구 출시·업데이트, 사용법
 PRODUCE_MAX_TRIES = 3          # 대본 실패 시 차례로 시도할 후보 수
 

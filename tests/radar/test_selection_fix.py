@@ -142,3 +142,11 @@ def test_produce_gives_up_after_max_tries(tmp_path, monkeypatch):
     args = SimpleNamespace(root=str(tmp_path), date=day.isoformat())
     rc = cli.run_produce(args, make=lambda *a, **k: calls.append(1), analyze_fn=lambda *a: True)
     assert rc == 1 and len(calls) == 3
+
+
+def test_classify_drops_unclassified_tail_once_classification_worked(monkeypatch):
+    from radar import settings
+    monkeypatch.setattr(settings, "CLASSIFY_POOL", 1)
+    scored = score_items([make(raw_id="a", views=90_000), make(raw_id="b", views=60_000)], NOW)
+    kept = classify.filter_on_topic(scored, "k", "m", ask=lambda s, u: {"items": []})
+    assert [s.item.item_id for s in kept] == [scored[0].item.item_id]
