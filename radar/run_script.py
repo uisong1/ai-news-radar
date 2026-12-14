@@ -8,7 +8,7 @@ from radar.analyze import analysis_path
 from radar.capture import capture
 from radar.llm import ask_json
 from radar.script import PROMPT_PATH, build_user_text, parse_script, recent_structures, render_script
-from radar.vault import note_path, selected_row
+from radar.vault import note_path, parse_rows, selected_row
 from radar.verify import Claim, fetch_page, parse_claims, verify_claims
 
 
@@ -21,11 +21,16 @@ def claims_for(row: dict, analysis_md: str) -> list[Claim]:
     return claims
 
 
-def make_script(day: date, root: Path, key: str, model: str, ask=None, fetch=fetch_page, cap=capture) -> Path | None:
+def make_script(day: date, root: Path, key: str, model: str, ask=None, fetch=fetch_page, cap=capture,
+                item_id: str | None = None) -> Path | None:
     ask = ask or (lambda system, user: ask_json(system, user, key, model))
     vault, out_dir, scripts_dir = root / "vault", root / "out" / day.isoformat(), root / "scripts"
     note = note_path(vault, day)
-    row = selected_row(note.read_text(encoding="utf-8")) if note.exists() else None
+    text = note.read_text(encoding="utf-8") if note.exists() else ""
+    if item_id:
+        row = next((r for r in parse_rows(text) if r.get("id") == item_id), None)
+    else:
+        row = selected_row(text) if text else None
     if not row:
         print(f"[오류] 선택된 항목이 없습니다: {note}", file=sys.stderr)
         return None

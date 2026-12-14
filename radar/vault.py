@@ -109,3 +109,21 @@ def existing_selection(path: Path, top_ids: set[str]) -> str | None:
         return None
     sel = parse_front(path.read_text(encoding="utf-8")).get("selected")
     return sel if sel in top_ids else None
+
+
+def with_selection(text: str, item_id: str) -> str:
+    """노트 앞머리의 selected를 바꾼 새 글을 돌려준다 (없으면 date 줄 뒤에 넣는다)."""
+    lines = text.split("\n")
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return text
+    end = lines.index("---", 1)
+    body = [ln for ln in lines[1:end] if not ln.startswith("selected:")]
+    return "\n".join(["---", *body, f"selected: {item_id}", *lines[end:]])
+
+
+def candidate_ids(text: str, limit: int) -> list[str]:
+    """선택된 글을 먼저, 그다음 순위대로 최대 limit개."""
+    rows = [r.get("id", "") for r in parse_rows(text) if r.get("id")]
+    sel = parse_front(text).get("selected")
+    ordered = ([sel] if sel in rows else []) + [i for i in rows if i != sel]
+    return ordered[:limit]

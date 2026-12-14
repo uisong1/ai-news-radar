@@ -110,15 +110,41 @@ def _platform_percentiles(items, values) -> list[float]:
     return out
 
 
+def _ratio_percentiles(items, ratios) -> list[float]:
+    """플랫폼에 배수가 있는 글이 있으면 배수끼리만 백분위. 배수 없는 글은 이 몫이 0 (속도 점수만).
+    플랫폼 전체에 배수가 없으면(HN) 주 지표로 백분위."""
+    out = [0.0] * len(items)
+    for platform in {it.platform for it in items}:
+        idx = [i for i, it in enumerate(items) if it.platform == platform]
+        with_ratio = [i for i in idx if ratios[i] is not None]
+        use = with_ratio or idx
+        values = [ratios[i] if with_ratio else float(main_metric(items[i])) for i in use]
+        for i, p in zip(use, percentiles(values)):
+            out[i] = p
+    return out
+
+
+def _base_scores(ratio_pct, vel_pct) -> list[float]:
+    return [settings.WEIGHT_RATIO * rp + settings.WEIGHT_VELOCITY * vp for rp, vp in zip(ratio_pct, vel_pct)]
+
+
+def pooled_cross_flags(items: list[Item], base: list[float], pool: int) -> list[bool]:
+    """1차 점수 상위 pool개 안에서만 교차 화제를 본다 (큰 이름 하나로 다 묶이지 않게)."""
+    order = sorted(range(len(items)), key=lambda i: base[i], reverse=True)[:pool]
+    flags = cross_flags([items[i] for i in order])
+    out = [False] * len(items)
+    for i, f in zip(order, flags):
+        out[i] = f
+    return out
+
+
 def score_items(items: list[Item], now: datetime) -> list[Scored]:
     """점수 높은 순으로 돌려준다."""
     ratios = [outlier_ratio(it) for it in items]
-    # 배수가 없으면(HN) 주 지표로 대신 백분위를 낸다
-    ratio_basis = [r if r is not None else float(main_metric(it)) for r, it in zip(ratios, items)]
     vels = [velocity(it, now) for it in items]
-    ratio_pct = _platform_percentiles(items, ratio_basis)
     vel_pct = _platform_percentiles(items, vels)
-    crosses = cross_flags(items)
+    ratio_pct = _ratio_percentiles(items, ratios)
+    crosses = pooled_cross_flags(items, _base_scores(ratio_pct, vel_pct), settings.CROSS_POOL)
     scored = [
         Scored(
             item=it, ratio=r, velocity=v, topics=topics_of(it.title), cross=c,

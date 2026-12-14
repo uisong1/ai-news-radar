@@ -22,6 +22,8 @@ class Item:
     duration_s: int | None = None
     author_median_views: float | None = None
     author_median_likes: float | None = None   # 조회수가 없는 글(인스타 사진 등)의 평소 기준
+    from_watchlist: bool = False    # 감시 계정에서 온 글 (최소값 대신 배수로 통과)
+    language: str | None = None     # 플랫폼이 알려 준 언어 코드 (예: "en", "vi")
 
 
 def make_item_id(platform: str, raw_id: str) -> str:
