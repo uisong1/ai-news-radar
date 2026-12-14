@@ -1,12 +1,12 @@
 # 영상 디자인 v2 plan: 웹 화면 장면 + 움직임 (P5·P6 다시 만들기)
 
-> **상태: 초안, 사용자 메모·승인 대기 (2026-12-14 16시 KST 작성).** 승인 전에는 구현하지 않는다.
+> **상태: 승인됨 (2026-12-14 16:07 KST, 사용자 "내가 쓸 것 중에 최대한 좋은 걸로 확정해서 ㄱㄱ").** 같은 시각 "도구는 안 파는 기준"으로 바뀌어 결정 D1을 Remotion으로 바꿔 확정. 아래 6장이 확정안.
 >
 > **메모 다는 법**: 고치고 싶은 줄 바로 아래에 `> 메모:`로 시작하는 줄을 넣으면 됩니다.
 
 - 계기: 2026-12-14 사용자가 P5·P6 첫 결과(카드가 한 장씩 넘어가는 영상)와 시안 A·B·C가 모두 마음에 안 든다고 함. 참고로 준 릴스(hongik.man, 30초)의 느낌으로 가기로 함(시안 1장 보고 "좋다").
 - 바뀌는 문서: [card-video.plan.md](card-video.plan.md)의 P5 렌더링 방식과 P6 영상 합성. 대본 읽기·정책 확인·TTS·자막 타이밍·캡션 꾸러미는 그대로 쓴다.
-- 쓸 ECC 도구: `frontend-design-direction`, `make-interfaces-feel-better`(장면 디자인), `motion-foundations`·`motion-patterns`(움직임 규칙 참고), `remotion-video-creation`(결정 D1 비교용), `ui-demo`(Playwright 녹화 참고), `python-testing`
+- 쓸 ECC 도구: `frontend-design-direction`, `make-interfaces-feel-better`(장면 디자인), `motion-foundations`·`motion-patterns`(움직임 규칙 참고), `remotion-video-creation`(Remotion 규칙), `python-testing`
 
 ## 1. 참고 릴스에서 본 것 (6장면 확인)
 
@@ -21,23 +21,25 @@
 
 베끼지 않을 것: 그 채널의 캐릭터(픽셀 마스코트), 모서리 픽셀 장식 모양, 주황 색 조합 그대로. 구조(모눈 배경 + 창 + 큰 자막)만 가져오고 모양은 우리 것으로.
 
-## 2. 접근 방식
+## 2. 접근 방식 (확정)
 
-장면을 **HTML/CSS 템플릿**으로 만들고, 브라우저(Playwright)에서 시간을 한 칸씩 넘기며 화면을 찍어 프레임으로 만든 뒤 ffmpeg로 음성과 합친다.
+장면을 **Remotion(React로 영상 만드는 도구)** 컴포지션으로 만들고, Python 파이프라인이 대본·음성 길이·단어 시각·캡처 경로를 JSON(props)으로 넘겨 `npx remotion render`로 mp4를 만든다.
 
-- 프레임 찍기: 페이지의 모든 CSS 애니메이션을 멈추고 `document.getAnimations()`의 `currentTime`을 프레임마다 직접 맞춘 뒤 JPEG로 찍음. 실제 시간과 상관없이 같은 결과(결정적).
-- 30초 × 30fps = 900장. 맥에서 장당 수십 ms라 1~2분 예상(측정 필요).
+- 프레임 단위로 움직임을 계산하는 API(`useCurrentFrame`, `spring`, `interpolate`), 장면 전환(`@remotion/transitions`), 단어 자막(`@remotion/captions`)이 이미 있어 참고 영상 수준의 움직임을 직접 짜는 것보다 빨리, 더 매끄럽게 만든다.
+- 음성(narration.wav)과 캡처 이미지는 Remotion의 `public/`에 복사해 `staticFile()`로 씀.
+- 브라우저는 맥에서는 Remotion이 받는 Chrome Headless Shell, 이 클라우드에서는 이미 깔린 Chromium(`--browser-executable`).
+- Node는 맥에 이미 있음(ECC 훅이 Node를 씀). `video/` 폴더에 `npm ci` 한 번.
 
-### 결정 D1. 렌더링 도구
+### 결정 D1. 렌더링 도구 (확정: Remotion)
 
 | | HTML/CSS + Playwright (Python) | Remotion (React) |
 |---|---|---|
-| 지금 코드와 | 그대로 이어짐(Python, Playwright는 P4 캡처에서 이미 씀) | Node·React 새로 들임 |
-| 움직임 표현 | CSS 애니메이션·전환, 직접 시간 맞춤 | 프레임 단위 API가 잘 갖춰짐 |
-| 라이선스 | 제한 없음 | 개인·3명 이하 회사 무료. **3단계에서 도구를 팔면** 자동 영상 제품이라 유료(렌더당 $0.01, 월 최소 $100) 가능성 ([가격](https://www.remotion.dev/docs/license/pricing)) |
-| 테스트 | 장면 고르기·타이밍은 순수 함수, 그림은 눈으로 | 비슷 |
+| 지금 코드와 | 그대로 이어짐 | Node·React 새로 들임(Python이 CLI 호출) |
+| 움직임 표현 | CSS 애니메이션, 시간 맞춤 직접 구현 | 프레임 단위 API·전환·단어 자막 기본 제공 |
+| 라이선스 | 제한 없음 | **개인 무료**([가격](https://www.remotion.dev/docs/license/pricing)). 도구를 팔지 않기로 해서(2026-12-14) 문제없음 |
+| ECC 도구 | `ui-demo` 참고 | `remotion-video-creation` 스킬(규칙 29개) 그대로 사용 |
 
-**추천: HTML/CSS + Playwright.** 판매 단계 라이선스 걱정이 없고 지금 코드에 바로 붙는다.
+**확정: Remotion.** 내가 쓰는 도구라 라이선스 걱정이 없어졌고, 움직임 품질과 만드는 속도가 더 좋다.
 
 ## 3. 장면 종류
 
@@ -59,27 +61,31 @@
 ## 4. 파일 구조
 
 ```
-radar/motion/
-  scenes.py        # 순수 함수: 카드 → 장면 종류·데이터(강조 단어, 숫자, 목록 항목)
-  timeline.py      # 순수 함수: 장면별 시작·끝, 단어 자막 시각
-  templates/       # base.html(모눈 배경·폰트), s1_hook.html … s6_outro.html, style.css
-  render.py        # Playwright: 장면 HTML 열고 프레임 찍기
-  build.py         # CLI: python -m radar.motion 날짜 → out/날짜/video_9x16.mp4
-  assets/fonts/    # Pretendard(있음) + 손글씨체 1개(OFL, 결정 D3)
+video/                      # Remotion 프로젝트 (Node)
+  package.json, remotion.config.ts, tsconfig.json
+  src/Root.tsx              # 컴포지션 등록 (1080×1920, 30fps, 길이는 props로)
+  src/Short.tsx             # 장면 이어 붙이기 + 음성 + 단어 자막 + 진행 막대
+  src/scenes/Hook.tsx Screen.tsx Number.tsx List.tsx Compare.tsx Outro.tsx
+  src/ui/Grid.tsx Window.tsx Badge.tsx Caption.tsx theme.ts
+  public/fonts/             # Pretendard + 손글씨체(OFL)
+radar/motion/               # Python 쪽
+  scenes.py                 # 순수 함수: 카드 → 장면 종류·데이터(강조 단어, 숫자, 목록)
+  props.py                  # 순수 함수: 대본 + 음성 길이 + 단어 시각 → Remotion props JSON
+  build.py                  # CLI: python -m radar.motion 날짜 → TTS → props → npx remotion render
 tests/motion/
 ```
 
 - 그대로 쓰는 것: `radar/cards/layout.py`(대본 읽기·정책 확인), `radar/video/`의 tts·timing·package·audio.
-- 지금 `radar/cards/render.py`(Pillow 카드)는 인스타 캐러셀이나 썸네일용으로 남김(결정 D4).
+- `radar/cards/render.py`(Pillow 카드)는 썸네일·캐러셀용으로 남김(D4). `radar/video/build_video.py`(정지 카드 영상)는 Remotion이 안 될 때 비상용으로 남김.
 - 출력 파일 이름은 그대로(`video_9x16.mp4`, `subtitles.srt`, `captions.md`, `video_meta.txt`). 앱(P8)은 바꿀 것 없음.
 
 ## 5. Task
 
 | Task | 내용 | 완료 기준 |
 |---|---|---|
-| M1 | 장면 HTML 6종 + 공통 스타일, 정지 화면으로 확인 | 예시 소재로 6장면 캡처, 사용자 확인 |
+| M1 | Remotion 장면 6종 + 공통 UI, 정지 화면으로 확인 | 예시 소재로 6장면 캡처, 사용자 확인 |
 | M2 | `scenes.py` 장면 고르기 규칙, 강조 단어 읽기 | pytest |
-| M3 | `render.py` 프레임 찍기(애니메이션 시간 직접 맞춤) | 같은 입력 두 번 → 같은 프레임 |
+| M3 | `props.py` 대본·음성 → props JSON | pytest |
 | M4 | `timeline.py` + Google TTS 단어 시각(mock 테스트) | pytest |
 | M5 | `build.py` 합성, 예시 소재 30~45초 영상 | 사용자가 보고 "좋다" |
 | M6 | 맥에서 렌더 시간 측정 | 1편 3분 이하(제안값) |
@@ -87,11 +93,11 @@ tests/motion/
 
 예상 시간: 12~18시간.
 
-## 6. 결정할 것
+## 6. 결정 (2026-12-14 확정, 기준: 내가 쓰기에 가장 좋은 것)
 
-- **D1 렌더링 도구**: 위 표. — 추천: HTML/CSS + Playwright.
-- **D2 우리 색**: (a) 파랑 계열(#2F5BEA, 지금 채널 색) (b) 초록 계열 (c) 참고 영상처럼 주황. — 추천: (a). 참고 채널과 헷갈리지 않고 지금 대시보드·카드와 맞음.
-- **D3 손글씨체**: 강조 장면에 손글씨체 섞기(OFL 무료 한글 손글씨체 1개, 예: 나눔손글씨 붓). — 추천: 섞기. 단 한 편에 1~2번만.
-- **D4 지금 Pillow 카드**: 지우기 vs 캐러셀·썸네일용으로 남기기. — 추천: 남기기.
-- **D5 커서 위치**: 캡처마다 강조할 곳을 (a) P3 분석이 좌표로 줌 (b) 캡처 가운데 고정 (c) 커서 없이 확대만. — 추천: 처음엔 (c), 분석이 안정되면 (a).
-- **D6 장면 길이**: 참고 영상처럼 1~2초마다 바꿀지, 카드 한 장(5~8초)에 장면 하나 + 안에서 움직임. — 추천: 카드 하나에 장면 하나 + 안에서 2~3초마다 변화. 대본 구조와 맞고 만들기 쉽다.
+- **D1 렌더링 도구: Remotion.** (2장)
+- **D2 우리 색: 파랑(#2F5BEA) + 밝은 모눈 배경, 강조는 파랑, 보조 강조는 노랑 형광펜.** 참고 채널(주황)과 헷갈리지 않고 앱·채널 색과 맞음.
+- **D3 손글씨체: 섞음.** 한 편에 1~2번, 강조 장면에만. OFL 무료 한글 손글씨체 1개.
+- **D4 Pillow 카드: 남김.** 썸네일·인스타 캐러셀용.
+- **D5 커서: 좌표가 있으면 커서 + 강조 상자, 없으면 화면 확대.** 좌표는 P4가 캡처할 때 Gemini에게 "강조할 곳" 상자를 받아 대본에 적음(파이프라인 스레드와 형식 합의). 그전까지는 확대만.
+- **D6 장면 길이: 참고 영상처럼 빠르게.** 카드 하나(5~8초)를 장면 1개로 하되, 안에서 2초마다 변화(확대·다음 줄·강조)를 줘서 화면이 2초 넘게 멈춰 있지 않게.
