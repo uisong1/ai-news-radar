@@ -138,3 +138,8 @@ def test_make_script_stops_when_too_few_facts(tmp_path):
     no = lambda s, u: {"supported": False, "quote": ""}
     assert make_script(day, tmp_path, "k", "m", ask=no, fetch=lambda u: "", cap=lambda u, o: None) is None
     assert not (tmp_path / "scripts").exists()
+
+
+def test_emphasis_marks_do_not_count_toward_card_length():
+    card = "**" + "가" * 58 + "**"   # 표시 빼면 58자
+    assert script.parse_script({**GOOD, "cards": [card] + GOOD["cards"][1:]}, "").cards[0] == card
