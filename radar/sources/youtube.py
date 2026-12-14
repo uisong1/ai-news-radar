@@ -4,6 +4,7 @@
 """
 import re
 import sys
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from radar import settings
@@ -48,6 +49,7 @@ def parse_video(raw: dict, median_by_channel: dict[str, float]) -> Item | None:
     if not isinstance(vid, str) or not vid or not isinstance(title, str) or published is None or views is None:
         return None
     channel_id = str(snippet.get("channelId") or "")
+    lang = snippet.get("defaultAudioLanguage") or snippet.get("defaultLanguage")
     return Item(
         platform="YouTube",
         item_id=make_item_id("YouTube", vid),
@@ -60,6 +62,7 @@ def parse_video(raw: dict, median_by_channel: dict[str, float]) -> Item | None:
         comments=as_int(stats.get("commentCount")),
         duration_s=parse_duration(details.get("duration")),
         author_median_views=median_by_channel.get(channel_id),
+        language=lang.lower() if isinstance(lang, str) and lang else None,
     )
 
 
@@ -105,6 +108,14 @@ def _recent_video_ids(playlist: str, key: str, fetch) -> list[str]:
     return [i for i in ids if isinstance(i, str) and i]
 
 
+def _median_views(raws: list[dict]) -> float | None:
+    return median_or_none([as_int(((r or {}).get("statistics") or {}).get("viewCount")) for r in raws])
+
+
+def _channel_id(raw: dict) -> str:
+    return str(((raw or {}).get("snippet") or {}).get("channelId") or "")
+
+
 def fetch_channel(handle: str, key: str, fetch=get_json) -> list[Item]:
     """채널 최근 영상 N개를 가져와 채널 중앙값을 붙인다 (신선도 거르기는 select에서)."""
     playlist = _uploads_playlist(handle, key, fetch)
@@ -112,15 +123,36 @@ def fetch_channel(handle: str, key: str, fetch=get_json) -> list[Item]:
         print(f"[경고] YouTube 채널을 못 찾음: {handle}", file=sys.stderr)
         return []
     raws = _videos(_recent_video_ids(playlist, key, fetch), key, fetch)
-    views = [as_int(((r or {}).get("statistics") or {}).get("viewCount")) for r in raws]
-    med = median_or_none(views)
-    channel_ids = {str(((r or {}).get("snippet") or {}).get("channelId") or "") for r in raws}
-    median_by_channel = {cid: med for cid in channel_ids if med}
-    return [i for i in (parse_video(r, median_by_channel) for r in raws) if i is not None]
+    med = _median_views(raws)
+    median_by_channel = {cid: med for cid in {_channel_id(r) for r in raws} if cid and med}
+    items = [i for i in (parse_video(r, median_by_channel) for r in raws) if i is not None]
+    return [replace(i, from_watchlist=True) for i in items]
 
 
-def search_recent(query: str, key: str, now: datetime, fetch=get_json) -> list[Item]:
-    """키워드 발견: 최근 72시간 조회수순 (채널 중앙값은 모름 → 배수 없음)."""
+def uploads_playlist_of(channel_id: str) -> str | None:
+    """채널 id 'UCxxxx'의 업로드 재생목록은 'UUxxxx' (channels.list 호출 없이)."""
+    return "UU" + channel_id[2:] if channel_id.startswith("UC") and len(channel_id) > 2 else None
+
+
+def channel_medians(channel_ids, key: str, fetch=get_json, cache: dict | None = None) -> dict[str, float]:
+    """채널마다 최근 영상 조회 중앙값. 채널당 약 2유닛. 실패한 채널은 빠진다."""
+    cache = {} if cache is None else cache
+    for cid in channel_ids:
+        if cid in cache:
+            continue
+        playlist = uploads_playlist_of(cid)
+        cache[cid] = None
+        if not playlist:
+            continue
+        try:
+            cache[cid] = _median_views(_videos(_recent_video_ids(playlist, key, fetch), key, fetch))
+        except Exception as exc:
+            print(f"[경고] 채널 중앙값 실패 {cid}: {type(exc).__name__}", file=sys.stderr)
+    return {cid: med for cid, med in cache.items() if med}
+
+
+def search_recent(query: str, key: str, now: datetime, fetch=get_json, median_cache: dict | None = None) -> list[Item]:
+    """키워드 발견: 최근 72시간 조회수순. 찾은 영상 채널의 중앙값도 구해 배수를 낸다."""
     after = (now - timedelta(hours=settings.MAX_AGE_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     data = fetch(f"{API}/search", {
         "part": "id", "type": "video", "q": query, "order": "viewCount",
@@ -129,7 +161,9 @@ def search_recent(query: str, key: str, now: datetime, fetch=get_json) -> list[I
     })
     ids = [((r or {}).get("id") or {}).get("videoId") for r in _items_of(data)]
     ids = [i for i in ids if isinstance(i, str) and i]
-    return [i for i in (parse_video(r, {}) for r in _videos(ids, key, fetch)) if i is not None]
+    raws = _videos(ids, key, fetch)
+    medians = channel_medians({_channel_id(r) for r in raws if _channel_id(r)}, key, fetch, median_cache)
+    return [i for i in (parse_video(r, medians) for r in raws) if i is not None]
 
 
 def fetch_youtube(handles: list[str], key: str, now: datetime, fetch=get_json) -> list[Item]:
@@ -139,9 +173,10 @@ def fetch_youtube(handles: list[str], key: str, now: datetime, fetch=get_json) -
             items.extend(fetch_channel(handle, key, fetch))
         except Exception as exc:  # 채널 하나 실패해도 계속
             print(f"[경고] YouTube {handle} 실패: {exc}", file=sys.stderr)
+    median_cache: dict = {}
     for query in settings.YOUTUBE_SEARCH_QUERIES:
         try:
-            items.extend(search_recent(query, key, now, fetch))
+            items.extend(search_recent(query, key, now, fetch, median_cache))
         except Exception as exc:
             print(f"[경고] YouTube 검색 '{query}' 실패: {exc}", file=sys.stderr)
     return items

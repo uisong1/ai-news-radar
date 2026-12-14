@@ -4,7 +4,7 @@ from datetime import datetime
 
 from radar import settings
 from radar.item import Item
-from radar.score import Scored, age_hours
+from radar.score import Scored, age_hours, outlier_ratio
 
 _AI_RE = re.compile(
     r"\b(" + "|".join(re.escape(k) for k in settings.AI_KEYWORDS) + r")\b", re.I
@@ -20,6 +20,11 @@ def is_fresh(item: Item, now: datetime) -> bool:
 
 
 def meets_minimum(item: Item) -> bool:
+    """감시 계정 글은 평소의 WATCH_MIN_RATIO배 이상이면 통과, 나머지는 플랫폼 최소값."""
+    if item.from_watchlist:
+        ratio = outlier_ratio(item)
+        if ratio is not None:
+            return ratio >= settings.WATCH_MIN_RATIO
     min_views = settings.MIN_VIEWS.get(item.platform)
     if min_views is not None and (item.views or 0) < min_views:
         return False
@@ -27,6 +32,17 @@ def meets_minimum(item: Item) -> bool:
     if min_points is not None and (item.likes or 0) < min_points:
         return False
     return True
+
+
+def is_english(item: Item) -> bool:
+    """플랫폼 언어 코드가 있으면 그것으로, 없으면 제목 글자 중 비ASCII 글자 비율로."""
+    if item.language:
+        return item.language.split("-")[0] in settings.ALLOWED_LANGUAGES
+    letters = [c for c in item.title or "" if c.isalpha()]
+    if not letters:
+        return True
+    non_ascii = sum(1 for c in letters if not c.isascii())
+    return non_ascii / len(letters) <= settings.MAX_NON_ASCII_LETTERS
 
 
 def normalize_url(url: str) -> str:
@@ -37,6 +53,7 @@ def passes(item: Item, now: datetime, seen_urls: frozenset[str]) -> bool:
     return (
         is_fresh(item, now)
         and is_ai_topic(item.title)
+        and is_english(item)
         and meets_minimum(item)
         and normalize_url(item.url) not in seen_urls
     )
