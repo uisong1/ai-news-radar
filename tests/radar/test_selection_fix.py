@@ -150,3 +150,13 @@ def test_classify_drops_unclassified_tail_once_classification_worked(monkeypatch
     scored = score_items([make(raw_id="a", views=90_000), make(raw_id="b", views=60_000)], NOW)
     kept = classify.filter_on_topic(scored, "k", "m", ask=lambda s, u: {"items": []})
     assert [s.item.item_id for s in kept] == [scored[0].item.item_id]
+
+
+def test_classify_fills_with_other_but_never_drama(monkeypatch):
+    from radar import settings
+    monkeypatch.setattr(settings, "TOP_N", 3)
+    scored = score_items([make(raw_id=c, views=v) for c, v in (("a", 90_000), ("b", 80_000), ("c", 70_000), ("d", 60_000))], NOW)
+    reply = {"items": [{"id": "yt-a", "category": "drama"}, {"id": "yt-b", "category": "release"},
+                       {"id": "yt-c", "category": "other"}, {"id": "yt-d", "category": "other"}]}
+    kept = classify.filter_on_topic(scored, "k", "m", ask=lambda s, u: reply)
+    assert {s.item.item_id for s in kept} == {"yt-b", "yt-c", "yt-d"}
