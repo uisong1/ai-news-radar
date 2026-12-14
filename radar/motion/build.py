@@ -1,6 +1,6 @@
 """영상 v2 CLI: scripts/날짜.md → TTS → props.json → Remotion 렌더 → out/날짜/video_9x16.mp4
 
-    RADAR_TTS=google GOOGLE_TTS_API_KEY=... python -m radar.motion 2027-01-11 [--root .]
+    GEMINI_API_KEY=... python -m radar.motion 2027-01-11 [--root .]   # 기본 RADAR_TTS=gemini
     RADAR_TTS=silent python -m radar.motion 2027-01-11      # 무음 미리보기(게시 금지)
 
 처음 한 번: cd video && npm ci

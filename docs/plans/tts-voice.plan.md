@@ -1,4 +1,4 @@
-# 목소리 플랜: Gemini TTS로 바꾸기 (초안, 사용자 승인 대기)
+# 목소리 플랜: Gemini TTS로 바꾸기 (2026-12-14 17:08 KST 사용자 "일단 구글로 해보자"로 승인, 구현 완료)
 
 2026-12-14 17:07 KST 사용자: "제일 사람 같은 목소리", "일단 구글로 할까".
 
@@ -34,6 +34,14 @@
 3. 목소리 고르기 도구 `python -m radar.video.voices`
    - 같은 문장을 후보 목소리 6개로 뽑아 `out/voices/`에 wav로 저장한다. 사용자가 듣고 고른다.
 4. 테스트(pytest, 네트워크는 mock): 요청 본문 모양, 응답 디코딩·누락 필드 오류, 재시도, 제공자 선택.
+
+## 구현 기록 (2026-12-14)
+
+- [x] 1 `tts.py` gemini 제공자(기본값), `_post_json` 재시도, WAV/PCM 둘 다 처리
+- [x] 2 자막은 카드 단위 정확 + 카드 안 글자 수 추정(기존 코드 그대로 동작)
+- [x] 3 `python -m radar.video.voices` (Kore, Aoede, Leda, Puck, Charon, Orus)
+- [x] 4 테스트 `tests/video/test_tts_gemini.py` 12개
+- [ ] 실제 호출 확인: 맥에서 키로 한 번 돌려 봐야 함(클라우드 컨테이너엔 키 없음)
 
 ## 결정할 것
 
