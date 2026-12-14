@@ -16,8 +16,8 @@ from radar.video.timing import CARD_PAD_SEC, build_timeline
 from .scenes import choose_scene, em_terms, find_compare, find_number, lines_of, list_items, segs
 
 FPS = 30
-ACCENT = "#C6FF3D"  # video/src/ui/theme.ts THEMES.neon 과 같게
-THEME = "neon"
+ACCENT = "#FF5A36"  # video/src/ui/theme.ts THEMES.pop 과 같게
+THEME = "pop"
 HAND_SIGNATURE = "오늘의 AI 한 장"
 TAIL_SEC = 0.6
 WordTimes = list[tuple[str, float, float]]  # (단어, 시작초, 끝초) 카드 안에서의 시각
