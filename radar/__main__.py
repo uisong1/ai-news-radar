@@ -71,8 +71,9 @@ def run_collect(args) -> int:
     seen_urls, recent_topics = recent_history(vault, today, settings.REPEAT_DAYS)
     scored = score_items(filter_items(raw, now, seen_urls), now)
     model = _env("GEMINI_MODEL") or settings.GEMINI_MODEL
-    on_topic = filter_on_topic(scored, _env("GEMINI_API_KEY"), model)
-    top = diversify(on_topic, settings.MAX_PER_TOPIC, settings.CLUSTER_MIN_SHARED)[: settings.TOP_N]
+    # 같은 화제를 먼저 빼고, 그 목록 위쪽을 Gemini로 거른다 (거르지 않은 글이 10위 안에 올라오지 않게)
+    diverse = diversify(scored, settings.MAX_PER_TOPIC, settings.CLUSTER_MIN_SHARED)
+    top = filter_on_topic(diverse, _env("GEMINI_API_KEY"), model)[: settings.TOP_N]
     path = note_path(vault, today)
     chosen = pick(top, recent_topics)
     selected = existing_selection(path, {s.item.item_id for s in top}) or (chosen.item.item_id if chosen else None)

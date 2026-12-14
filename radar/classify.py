@@ -49,4 +49,5 @@ def filter_on_topic(scored: list[Scored], key: str, model: str, ask=None) -> lis
     dropped = [s.item.item_id for s in pool if s not in keep_on_topic([s], categories)]
     if dropped:
         print(f"소재 분류로 뺌 {len(dropped)}개: {', '.join(dropped)}")
-    return keep_on_topic(pool, categories) + scored[settings.CLASSIFY_POOL:]
+    # 분류가 됐으면 분류한 글만 돌려준다 (분류 안 된 아래쪽 글이 빈자리를 채우지 않게)
+    return keep_on_topic(pool, categories)
