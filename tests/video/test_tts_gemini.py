@@ -100,3 +100,20 @@ def test_synthesize_gemini_writes_wav(monkeypatch, tmp_path):
     secs = tts.synthesize("안녕", tmp_path / "a.wav", "gemini")
     assert secs == pytest.approx(1.0)
     assert "gemini-3.8-flash-tts:generateContent" in seen["url"] and seen["key"] == "k"
+
+
+def test_voices_styles_mode_uses_orus_and_each_style(monkeypatch, tmp_path):
+    from radar.video import voices
+    calls = []
+
+    def fake(text, path, voice=None):
+        import os
+        calls.append((voice, os.environ["RADAR_TTS_STYLE"]))
+        path.write_bytes(b"x")
+
+    monkeypatch.setattr(voices, "gemini_synthesize", fake)
+    monkeypatch.delenv("RADAR_TTS_STYLE", raising=False)
+    assert voices.main(["--styles", "--out", str(tmp_path)]) == 0
+    assert [c[0] for c in calls] == ["Orus"] * 4
+    assert [c[1] for c in calls] == [s for _, s in voices.STYLES]
+    assert len(list((tmp_path / "styles-Orus").glob("*.wav"))) == 4
