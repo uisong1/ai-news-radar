@@ -1,0 +1,95 @@
+"""④ 분석: 선택된 글을 Gemini로 해부해 vault/분석/YYYY-MM-DD-<id>.md 로 남긴다 (pipeline.plan.md 5절).
+
+YouTube는 URL을 영상 그대로 넘기고, 그 밖의 글은 제목·링크·수치만 넘긴다.
+API: Gemini Interactions (POST /v1beta/interactions, 헤더 x-goog-api-key).
+"""
+import json
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+from radar import settings
+
+INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+PROMPT_PATH = Path(__file__).parent / "prompts" / "analysis.md"
+
+
+def build_context(row: dict[str, str], comments: list[str]) -> str:
+    """수집 노트의 한 줄(머리글 → 값)과 상위 댓글로 분석 입력을 만든다."""
+    lines = [
+        "분석할 콘텐츠",
+        f"- 플랫폼: {row.get('플랫폼', '')}",
+        f"- 제목: {row.get('제목', '')}",
+        f"- 링크: {row.get('링크', '')}",
+        f"- 조회/점수: {row.get('조회', '')}, 평소 대비 배수: {row.get('배수', '')}, 속도: {row.get('속도', '')}",
+        f"- 뽑힌 이유: {row.get('뽑힌 이유', '')}",
+    ]
+    if comments:
+        lines.append("- 상위 댓글(작성자 정보 없음):")
+        lines += [f"  - {c}" for c in comments[: settings.ANALYSIS_MAX_COMMENTS]]
+    if row.get("플랫폼") != "YouTube":
+        lines.append("- 영상이 없는 글이다. 장면표는 '해당 없음'으로 두고 나머지를 글 기준으로 쓴다.")
+    return "\n".join(lines)
+
+
+def request_body(prompt: str, context: str, model: str, video_url: str | None) -> dict:
+    parts: list[dict] = [{"type": "text", "text": context}]
+    if video_url:
+        parts.append({"type": "video", "uri": video_url})
+    return {"model": model, "system_instruction": prompt, "input": parts}
+
+
+def extract_text(resp: dict) -> str:
+    """응답 모양이 바뀌어도 견디게 몇 군데를 본다. 못 찾으면 ValueError."""
+    if not isinstance(resp, dict):
+        raise ValueError("응답이 객체가 아님")
+    for step in reversed(resp.get("steps") or []):
+        texts = [c.get("text") for c in (step or {}).get("content") or [] if isinstance(c, dict)]
+        texts = [t for t in texts if isinstance(t, str) and t.strip()]
+        if texts:
+            return "\n".join(texts)
+    for out in reversed(resp.get("outputs") or []):
+        if isinstance(out, dict) and isinstance(out.get("text"), str) and out["text"].strip():
+            return out["text"]
+    raise ValueError("응답에서 글을 찾지 못함")
+
+
+def call_gemini(body: dict, key: str) -> dict:
+    req = urllib.request.Request(
+        INTERACTIONS_URL, data=json.dumps(body).encode("utf-8"), method="POST",
+        headers={"x-goog-api-key": key, "Content-Type": "application/json",
+                 "User-Agent": settings.USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=settings.ANALYSIS_TIMEOUT) as resp:
+        return json.load(resp)
+
+
+def render_analysis(day: date, row: dict[str, str], model: str, body_md: str) -> str:
+    title = row.get("제목", "").replace('"', "'")
+    return "\n".join([
+        "---",
+        f"date: {day.isoformat()}",
+        f"id: {row.get('id', '')}",
+        f'title: "{title}"',
+        f"source: {row.get('링크', '')}",
+        f"model: {model}",
+        "---",
+        f"# 분석: {row.get('제목', '')}",
+        "",
+        f"원본: {row.get('링크', '')} · [[수집/{day.isoformat()}]]",
+        "",
+        body_md.strip(),
+        "",
+    ])
+
+
+def analysis_path(vault: Path, day: date, item_id: str) -> Path:
+    return vault / "분석" / f"{day.isoformat()}-{item_id}.md"
+
+
+def analyze_row(row: dict[str, str], key: str, model: str, comments: list[str], call=None) -> str:
+    call = call or call_gemini
+    prompt = PROMPT_PATH.read_text(encoding="utf-8")
+    video = row.get("링크") if row.get("플랫폼") == "YouTube" else None
+    body = request_body(prompt, build_context(row, comments), model, video)
+    return extract_text(call(body, key))
