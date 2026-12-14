@@ -27,11 +27,11 @@
 |---|---|
 | `.claude/AGENTS.md`의 Agent-First·TDD 필수·커버리지 80% | 아래 항목과 같이 이 파일 기준 |
 | `common/testing.md`, `code-review.md`, `development-workflow.md`의 커버리지 80%·TDD 순서·E2E 필수 | 강제하지 않는다. 순수 함수 테스트만 |
-| `common/agents.md`의 "묻지 않고 바로 에이전트 사용", 병렬 에이전트 실행 | 서브에이전트는 사용자가 원할 때만. `planner`는 플랜 작업에서, `python-reviewer`는 리뷰 요청 시 |
+| `common/agents.md`의 "묻지 않고 바로 에이전트 사용", 병렬 에이전트 실행 | ECC 도구를 최대한 쓴다(사용자 결정 2026-12-14). 덩어리 plan에 적은 ECC 에이전트·스킬은 묻지 않고 쓴다(단계별 표: `docs/plans/roadmap.plan.md` 10장). 게시·비용·외부 전송은 plan 승인 범위 안에서만 |
 | `common/code-review.md`의 "코드 작성 후 항상 code-reviewer" | 사용자가 리뷰를 원할 때만 |
 | `common/security.md`의 웹 서비스 항목(CSRF, 레이트리밋 등) | 해당 없음. 비밀값·외부 입력 검증만 적용 |
 | `common/development-workflow.md`의 "비슷한 오픈소스부터 찾기" | 소식 수집·자동화 도구에 한해 참고만 |
 | 훅 `doc-file-warning`(비표준 .md 경고) | `docs/plans/`, `research.md`, `plan.md`는 이 프로젝트의 정식 문서다. 경고는 무시해도 된다 |
 | 훅 `gateguard-fact-force`(첫 편집·명령 전에 사실 확인 요구) | 사용자 결정으로 꺼 둠(`.claude/settings.json`의 env `ECC_GATEGUARD=off`, 2026-12-14). 켜려면 그 줄을 지운다 |
 | 다른 언어·프레임워크 규칙(`rules/ecc/<언어>/`) | 해당 파일을 건드릴 때만 자동 적용(paths 지정). Python 규칙만 해당 |
-| 콘텐츠 자동화 관련 스킬(소셜 배포, 미디어 생성 등) | 로드맵 순서를 지킨다: 1) 손으로 채널 운영 2) 제일 귀찮은 한 단계만 자동화 3) 판매. 전체 자동화 금지 |
+| 콘텐츠 자동화 관련 스킬(소셜 배포, 미디어 생성 등) | `docs/plans/roadmap.plan.md` 순서를 지킨다(2026-12-14 사용자 변경: 파이프라인 P1–P9 먼저 만들고 업로드 시작). 게시는 사람이 앱에서 확인 후 버튼을 누를 때만. 예약·무검토 게시 금지 |
