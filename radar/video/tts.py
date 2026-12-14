@@ -2,6 +2,8 @@
 
 - gemini(기본): Gemini API TTS(gemini-3.8-flash-tts), 키는 GEMINI_API_KEY. 가장 사람 같고
   말투 지시(RADAR_TTS_STYLE)가 된다. 단어 시각은 안 줘서 글자 수로 추정. docs/plans/tts-voice.plan.md
+- elevenlabs: ElevenLabs(eleven_v3), 키 ELEVENLABS_API_KEY, 목소리 ID는 RADAR_TTS_VOICE(필수).
+  나중에 바꿀 수 있게 준비만 해 둔 것(2026-12-14 사용자). 유료 플랜(Starter 월 $6)부터 API 사용.
 - google: Google Cloud Text-to-Speech REST, 키는 GOOGLE_TTS_API_KEY.
   2026-12 기준 WaveNet 월 400만 자·Chirp 3 HD 월 100만 자 무료(가격표 확인), 우리 사용량은 월 1만 자 안팎.
 - say: 맥 내장 `say`(무료). 상업 이용 조건은 확인 필요라 시험용.
@@ -23,12 +25,15 @@ from pathlib import Path
 
 from .audio import SAMPLE_RATE, wav_duration, write_silence
 
-PROVIDERS = ("gemini", "google", "say", "silent")
+PROVIDERS = ("gemini", "elevenlabs", "google", "say", "silent")
+ELEVEN_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=pcm_24000"
+DEFAULT_ELEVEN_MODEL = "eleven_v3"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash-tts"
 DEFAULT_GEMINI_VOICE = "Orus"  # 2026-12-14 사용자 선택(후보 6번)
-DEFAULT_GEMINI_STYLE = ("한국어로, 친구한테 새로 나온 도구를 신나게 알려 주듯 밝고 조금 빠르게. "
-                        "광고처럼 과장하지 말 것.")
+# 2026-12-14: "신나게·밝게" 지시가 광고 성우처럼 AI 티가 나서 과장 없는 "자연" 말투로 바꿈(voices.STYLES 1번).
+DEFAULT_GEMINI_STYLE = ("한국어로, 대본 읽는 티 없이 실제 사람이 편하게 말하듯. 과장하지 말고 억양은 자연스럽게, "
+                        "보통 속도로, 문장 사이에 살짝 숨 쉬듯 쉬면서.")
 RETRY_CODES = (429, 500, 503)
 RETRIES = 2
 GOOGLE_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
@@ -48,6 +53,9 @@ def provider_from_env() -> str:
         raise TTSError(f"RADAR_TTS는 {', '.join(PROVIDERS)} 중 하나여야 함: {provider}")
     if provider == "gemini" and not os.environ.get("GEMINI_API_KEY"):
         raise TTSError("GEMINI_API_KEY가 없음. 키를 넣거나, 미리보기만 하려면 RADAR_TTS=silent")
+    if provider == "elevenlabs" and not (os.environ.get("ELEVENLABS_API_KEY")
+                                         and os.environ.get("RADAR_TTS_VOICE")):
+        raise TTSError("elevenlabs는 ELEVENLABS_API_KEY와 RADAR_TTS_VOICE(목소리 ID)가 필요함")
     if provider == "google" and not os.environ.get("GOOGLE_TTS_API_KEY"):
         raise TTSError("GOOGLE_TTS_API_KEY가 없음. 키를 넣거나, 미리보기만 하려면 RADAR_TTS=silent")
     return provider
@@ -105,15 +113,7 @@ def decode_gemini_response(payload: dict) -> bytes:
     raw = base64.b64decode(data)
     if raw[:4] == b"RIFF":
         return raw
-    import io
-
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SAMPLE_RATE)
-        w.writeframes(raw)
-    return buf.getvalue()
+    return pcm_to_wav(raw)
 
 
 def _post_json(url: str, body: dict, headers: dict, sleep=time.sleep) -> dict:
@@ -144,6 +144,47 @@ def gemini_synthesize(text: str, out: Path, voice: str | None = None) -> None:
     out.write_bytes(decode_gemini_response(payload))
 
 
+def pcm_to_wav(raw: bytes, rate: int = SAMPLE_RATE) -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(raw)
+    return buf.getvalue()
+
+
+def eleven_request_body(text: str, model: str) -> dict:
+    return {"text": text, "model_id": model, "language_code": "ko"}
+
+
+def _post_audio(url: str, body: dict, headers: dict) -> bytes:
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as exc:
+        raise TTSError(f"TTS 호출 실패: HTTP {exc.code}") from exc
+    except OSError as exc:
+        raise TTSError(f"TTS 호출 실패: {exc}") from exc
+
+
+def eleven_synthesize(text: str, out: Path) -> None:
+    """ElevenLabs → 24kHz PCM → WAV. 단어 시각은 아직 안 씀(글자 수 추정)."""
+    voice = os.environ.get("RADAR_TTS_VOICE", "")
+    if not voice:
+        raise TTSError("RADAR_TTS_VOICE(ElevenLabs 목소리 ID)가 없음")
+    raw = _post_audio(ELEVEN_URL.format(voice=voice),
+                      eleven_request_body(text, os.environ.get("RADAR_TTS_MODEL", DEFAULT_ELEVEN_MODEL)),
+                      {"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")})
+    if not raw:
+        raise TTSError("ElevenLabs 응답 오디오가 비어 있음")
+    out.write_bytes(pcm_to_wav(raw))
+
+
 def _say(text: str, out: Path) -> None:
     voice = os.environ.get("RADAR_TTS_VOICE", DEFAULT_SAY_VOICE)
     with tempfile.TemporaryDirectory() as tmp:
@@ -160,6 +201,8 @@ def synthesize(text: str, out: Path, provider: str) -> float:
     """text를 읽은 WAV를 out에 쓰고 길이(초)를 돌려준다."""
     if provider == "gemini":
         gemini_synthesize(text, out)
+    elif provider == "elevenlabs":
+        eleven_synthesize(text, out)
     elif provider == "google":
         _google(text, out)
     elif provider == "say":
