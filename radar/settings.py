@@ -88,3 +88,15 @@ CROSS_POOL = 50                # 교차 화제는 1차 점수 상위 이 안에�
 CLASSIFY_POOL = 20             # Gemini 소재 분류에 넘길 개수
 CLASSIFY_KEEP = ("release", "howto")   # 도구 출시·업데이트, 사용법
 PRODUCE_MAX_TRIES = 3          # 대본 실패 시 차례로 시도할 후보 수
+
+# 화제 다양화 (docs/plans/topic-diversity.plan.md, 2026-12-14 승인)
+MAX_PER_TOPIC = 2
+CLUSTER_MIN_SHARED = 2
+CLUSTER_STOPWORDS = (
+    "the", "and", "for", "with", "this", "that", "you", "your", "are", "was", "how", "what", "why",
+    "new", "now", "here", "just", "all", "out", "from", "into", "about", "more", "most", "can",
+    "use", "using", "used", "make", "made", "get", "got", "its", "has", "have", "not", "but",
+    "video", "videos", "shorts", "short", "news", "update", "updates", "introducing", "launch",
+    "released", "release", "tool", "tools", "model", "models", "best", "top", "vs", "one",
+    "entire", "work", "latest", "huge", "insane", "changed", "way", "ways",
+)
