@@ -22,6 +22,7 @@ from radar.sources.x import fetch_x, load_cache, save_cache
 from radar.sources.youtube import fetch_youtube
 from radar import analyze
 from radar.classify import filter_on_topic
+from radar.cluster import diversify
 from radar.run_script import make_script
 from radar.weekly import run_weekly
 from radar.sources.youtube import fetch_top_comments
@@ -70,7 +71,8 @@ def run_collect(args) -> int:
     seen_urls, recent_topics = recent_history(vault, today, settings.REPEAT_DAYS)
     scored = score_items(filter_items(raw, now, seen_urls), now)
     model = _env("GEMINI_MODEL") or settings.GEMINI_MODEL
-    top = filter_on_topic(scored, _env("GEMINI_API_KEY"), model)[: settings.TOP_N]
+    on_topic = filter_on_topic(scored, _env("GEMINI_API_KEY"), model)
+    top = diversify(on_topic, settings.MAX_PER_TOPIC, settings.CLUSTER_MIN_SHARED)[: settings.TOP_N]
     path = note_path(vault, today)
     chosen = pick(top, recent_topics)
     selected = existing_selection(path, {s.item.item_id for s in top}) or (chosen.item.item_id if chosen else None)
