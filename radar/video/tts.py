@@ -26,7 +26,7 @@ from .audio import SAMPLE_RATE, wav_duration, write_silence
 PROVIDERS = ("gemini", "google", "say", "silent")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash-tts"
-DEFAULT_GEMINI_VOICE = "Kore"
+DEFAULT_GEMINI_VOICE = "Orus"  # 2026-12-14 사용자 선택(후보 6번)
 DEFAULT_GEMINI_STYLE = ("한국어로, 친구한테 새로 나온 도구를 신나게 알려 주듯 밝고 조금 빠르게. "
                         "광고처럼 과장하지 말 것.")
 RETRY_CODES = (429, 500, 503)
