@@ -111,3 +111,24 @@ def test_call_gemini_does_not_retry_on_400(monkeypatch):
     monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
     with pytest.raises(urllib.error.HTTPError):
         analyze.call_gemini({}, "k", sleep=lambda s: None)
+
+
+def test_retry_wait_uses_retry_after_then_backoff():
+    import urllib.error
+    from radar import analyze
+    with_header = urllib.error.HTTPError("u", 429, "x", {"Retry-After": "42"}, None)
+    huge = urllib.error.HTTPError("u", 429, "x", {"Retry-After": "9999"}, None)
+    without = urllib.error.HTTPError("u", 429, "x", {}, None)
+    assert analyze.retry_wait(with_header, 0) == 42
+    assert analyze.retry_wait(huge, 0) == analyze.MAX_RETRY_AFTER
+    assert analyze.retry_wait(without, 0) == 15 and analyze.retry_wait(without, 9) == 60
+
+
+def test_call_gemini_spaces_out_calls(monkeypatch):
+    import io
+    from radar import analyze
+    waits = []
+    monkeypatch.setattr(analyze, "_last_call", [100.0])
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(b"{}"))
+    analyze.call_gemini({}, "k", sleep=waits.append, clock=lambda: 101.0)
+    assert waits == [analyze.MIN_GAP_SECONDS - 1.0]
