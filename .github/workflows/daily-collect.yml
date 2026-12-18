@@ -1,9 +1,14 @@
 name: daily-collect
 
-# 매일 07:00 KST (= 22:00 UTC). 예약 실행은 기본 브랜치(main)에서만 돈다.
+# 매일 아침 07:00 KST 전에 결과가 나오도록 새벽에 세 번 예약한다 (2026-12-18).
+# GitHub 예약 실행은 정각에 몰려 몇 시간씩 늦게 돌기도 해서, 정각을 피하고 여러 번 잡는다.
+# 오늘(KST) 수집 노트가 이미 있으면 뒤 예약은 아무것도 안 하고 끝난다. 수동 실행은 항상 돈다.
+# 예약 실행은 기본 브랜치(main)에서만 돈다.
 on:
   schedule:
-    - cron: "0 22 * * *"
+    - cron: "17 18 * * *"   # 03:17 KST
+    - cron: "43 19 * * *"   # 04:43 KST
+    - cron: "29 20 * * *"   # 05:29 KST
   workflow_dispatch: {}
 
 permissions:
@@ -19,14 +24,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: 오늘 이미 돌았으면 건너뛰기 (예약 실행만)
+        if: github.event_name == 'schedule'
+        run: |
+          today=$(TZ=Asia/Seoul date +%F)
+          if [ -f "vault/수집/$today.md" ]; then
+            echo "오늘($today) 수집 노트가 이미 있음: 건너뜀"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-python@v5
+        if: env.SKIP != '1'
         with:
           python-version: "3.12"
       - name: 테스트
+        if: env.SKIP != '1'
         run: |
           python -m pip install --quiet pytest
           python -m pytest tests/radar -q
       - name: 수집 → vault/수집/오늘.md
+        if: env.SKIP != '1'
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
@@ -35,6 +51,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python -m radar collect
       - name: 분석 → 사실 확인 → 대본 (실패하면 다음 순위, 최대 3개)
+        if: env.SKIP != '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -46,6 +63,7 @@ jobs:
             echo "GEMINI_API_KEY 없음: 분석·대본 건너뜀"
           fi
       - name: 결과 커밋
+        if: env.SKIP != '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
