@@ -57,11 +57,28 @@ def extract_text(resp: dict) -> str:
 
 
 RETRY_STATUSES = (429, 500, 503)
+BACKOFF_SECONDS = (15, 30, 60, 60)   # 무료 한도는 분당 호출 수라 1분까지 기다린다
+MIN_GAP_SECONDS = 5.0                # 연속 호출 사이 최소 간격 (분당 12회 이하)
+MAX_RETRY_AFTER = 120
+_last_call = [0.0]
 
 
-def call_gemini(body: dict, key: str, retries: int = 3, sleep=time.sleep) -> dict:
-    """일시 오류(429·500·503)는 10초, 20초 … 기다렸다 다시 시도한다."""
+def retry_wait(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """서버가 Retry-After(초)를 주면 그만큼(최대 2분), 아니면 정해 둔 간격."""
+    header = exc.headers.get("Retry-After") if exc.headers else None
+    try:
+        return min(float(header), MAX_RETRY_AFTER)
+    except (TypeError, ValueError):
+        return BACKOFF_SECONDS[min(attempt, len(BACKOFF_SECONDS) - 1)]
+
+
+def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep=time.sleep, clock=time.monotonic) -> dict:
+    """일시 오류(429·500·503)는 기다렸다 다시 시도. 호출 사이엔 최소 간격을 둔다."""
     for attempt in range(retries + 1):
+        gap = MIN_GAP_SECONDS - (clock() - _last_call[0])
+        if gap > 0:
+            sleep(gap)
+        _last_call[0] = clock()
         req = urllib.request.Request(
             INTERACTIONS_URL, data=json.dumps(body).encode("utf-8"), method="POST",
             headers={"x-goog-api-key": key, "Content-Type": "application/json",
@@ -73,7 +90,7 @@ def call_gemini(body: dict, key: str, retries: int = 3, sleep=time.sleep) -> dic
         except urllib.error.HTTPError as exc:
             if exc.code not in RETRY_STATUSES or attempt == retries:
                 raise
-            sleep(10 * (attempt + 1))
+            sleep(retry_wait(exc, attempt))
 
 
 def render_analysis(day: date, row: dict[str, str], model: str, body_md: str) -> str:
