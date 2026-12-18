@@ -227,6 +227,23 @@ def create_app(root: Path, start=make.start, publisher=None, tiktok_info=None) -
         note = f"게시 완료: {', '.join(done)}" if done else "이미 다 게시돼 있어요"
         return RedirectResponse(f"/d/{date}?msg={note}#publish", status_code=303)
 
+    def weeks() -> list[str]:
+        wdir = root / "vault" / "주간분석"
+        names = (p.stem for p in wdir.glob("*.md")) if wdir.is_dir() else ()
+        return sorted((d for d in names if is_valid_date(d)), reverse=True)
+
+    @app.get("/weekly", response_class=HTMLResponse)
+    @app.get("/weekly/{week}", response_class=HTMLResponse)
+    def weekly(request: Request, week: str = ""):
+        all_weeks = weeks()
+        week = week or (all_weeks[0] if all_weeks else "")
+        if week and week not in all_weeks:
+            raise HTTPException(status_code=404, detail="그 주 분석이 없습니다")
+        report = _read(safe_join(root, "vault", "주간분석", f"{week}.md")) if week else ""
+        return templates.TemplateResponse(request, "weekly.html", {
+            "weeks": all_weeks, "week": week,
+            "report": vault.parse_frontmatter(report)[1].strip()})
+
     @app.get("/files/{date}/{rel:path}")
     def files(date: str, rel: str):
         _check_date(date)
