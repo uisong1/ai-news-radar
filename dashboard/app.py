@@ -1,4 +1,5 @@
-"""FastAPI 라우트. 상태는 전부 vault/·out/ 파일에 있다. 게시는 시험(dry-run)만."""
+"""FastAPI 라우트. 상태는 전부 vault/·out/ 파일에 있다. 게시는 시험(dry-run)만.
+완성본(대본·카드·영상)은 make.py가 뒤에서 만든다."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import vault
+from . import make, vault
 from .paths import is_valid_date, is_valid_item_id, safe_join, servable_file
 
 log = logging.getLogger(__name__)
@@ -48,7 +49,8 @@ def _media(out_dir: Path) -> dict:
     }
 
 
-def create_app(root: Path) -> FastAPI:
+def create_app(root: Path, start=make.start) -> FastAPI:
+    """start: 완성본 만들기 시작 함수(테스트에서 바꿔 끼움)."""
     root = root.resolve()
     app = FastAPI(title="오늘의 AI 한 장 대시보드", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -79,7 +81,11 @@ def create_app(root: Path) -> FastAPI:
         if selected and is_valid_item_id(selected.item_id):
             analysis = _read(safe_join(root, "vault", "분석", f"{date}-{selected.item_id}.md"))
         odir = out_dir(date)
+        script_text = _read(safe_join(root, "scripts", f"{date}.md")) or None
+        status = make.read_status(odir)
         context = {
+            "make": status,
+            "publish_block": make.publish_block_reason(odir, script_text, queue.selected_id),
             "dates": _dates(root),
             "queue": queue,
             "selected": selected,
@@ -106,7 +112,18 @@ def create_app(root: Path) -> FastAPI:
         qpath.write_text(vault.set_frontmatter_value(_read(qpath), "selected", item_id),
                          encoding="utf-8")
         log.info("선택 변경 %s → %s", date, item_id)
-        return RedirectResponse(f"/d/{date}?msg=소재를 바꿨어요", status_code=303)
+        started = start(root, date, make.needed_steps(root, date, item_id))
+        note = "소재를 바꿨어요. 대본·카드·영상을 새로 만드는 중이에요" if started else "소재를 바꿨어요"
+        return RedirectResponse(f"/d/{date}?msg={note}", status_code=303)
+
+    @app.post("/d/{date}/make")
+    def remake(date: str):
+        _check_date(date)
+        queue = vault.parse_queue(_read(queue_path(date)), date)
+        steps = make.needed_steps(root, date, queue.selected_id, force=True)
+        if not start(root, date, steps):
+            return RedirectResponse(f"/d/{date}?err=이미 만드는 중이에요#out", status_code=303)
+        return RedirectResponse(f"/d/{date}?msg=완성본을 다시 만드는 중이에요#out", status_code=303)
 
     @app.post("/d/{date}/captions")
     async def save_captions(request: Request, date: str):
@@ -138,9 +155,13 @@ def create_app(root: Path) -> FastAPI:
             consent=form.get("consent") == "on",
         )
         errors = vault.validate_publish(req)
+        queue = vault.parse_queue(_read(queue_path(date)), date)
+        script_text = _read(safe_join(root, "scripts", f"{date}.md")) or None
+        block = make.publish_block_reason(out_dir(date), script_text, queue.selected_id)
+        if block:
+            errors.append(block)
         if errors:
             return RedirectResponse(f"/d/{date}?err={' '.join(errors)}#publish", status_code=303)
-        queue = vault.parse_queue(_read(queue_path(date)), date)
         odir = out_dir(date)
         odir.mkdir(parents=True, exist_ok=True)
         entry = vault.publish_log_entry(req, queue.selected_id, datetime.now())

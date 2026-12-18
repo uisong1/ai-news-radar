@@ -2,3 +2,12 @@
 .pytest_cache/
 .venv/
 __pycache__/
+
+# 맥에서 만드는 큰 파일·작업 파일 (daily-produce.plan.md)
+out/*/video_9x16.mp4
+out/*/audio/
+out/*/narration.wav
+out/*/props.json
+out/*/.making
+out/*/make_log.txt
+video/public/_run/

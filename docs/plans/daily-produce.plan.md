@@ -1,6 +1,6 @@
 # 매일 완성본 자동 만들기 plan (대본 → 영상·카드·캡션이 앱에 준비되기)
 
-> **상태: 초안, 사용자 메모·승인 대기 (2026-12-19 03시 KST 작성).** 승인 전에는 코드를 만들지 않는다.
+> **상태: 승인됨 (2026-12-19 03:33 KST, 사용자 카드 "둘 다 추천대로 승인"). D1 = (a) 맥에서.** T1–T4 구현 완료, T5는 맥에서.
 >
 > **메모 다는 법**: 고치고 싶은 줄 바로 아래에 `> 메모:`로 시작하는 줄을 넣으면 됩니다.
 
@@ -56,17 +56,17 @@
 - 실패하면 `out/날짜/make_log.txt`에 이유를 남기고 화면에 보여 줌. 게시 버튼은 영상이 없으면 꺼짐.
 - 무음(`RADAR_TTS=silent`)으로 만든 영상은 `video_meta.txt`의 "게시 금지"를 보고 게시 버튼을 막음.
 - 새 파일: `dashboard/make.py`(제작 실행·상태 읽기, 상태 읽기는 순수 함수로 테스트), 라우트 `POST /d/{date}/make`, `GET /d/{date}/make-status`.
-- `radar produce`에 `--id` 옵션이 없으면 추가(파이프라인 쪽 코드라 그쪽 작업과 겹치지 않게 작은 변경만).
+- `radar produce`는 이미 앞머리 `selected`부터 시도하므로 `--id` 없이 그대로 부른다(파이프라인 코드 변경 없음).
 - `.gitignore`에 `out/*/video_9x16.mp4`, `out/*/audio/`, `out/*/narration.wav`, `out/*/.making` 추가 → 맥에서 만든 큰 파일이 커밋되지 않음.
 
 ## 4. Task
 
 | Task | 내용 | 완료 기준 |
 |---|---|---|
-| T1 | `dashboard/make.py` 제작 실행(카드 → 영상), 잠금, 로그, 상태 | pytest(subprocess는 mock) |
-| T2 | 앱 화면: 만드는 중 표시, 다시 만들기, 영상 없거나 무음이면 게시 막기 | TestClient + 브라우저 화면 확인 |
-| T3 | 앱 시작 때 git pull + 오늘 영상 없으면 자동 제작 | 클라우드에서 무음으로 한 바퀴 |
-| T4 | "이걸로" → `radar produce --id` → 제작 | pytest(mock) |
+| T1 ✅ | `dashboard/make.py` 제작 실행(카드 → 영상), 잠금, 로그, 상태 | pytest(subprocess는 mock) |
+| T2 ✅ | 앱 화면: 만드는 중 표시, 다시 만들기, 영상 없거나 무음이면 게시 막기 | TestClient + 브라우저 화면 확인 |
+| T3 ✅ | 앱 시작 때 git pull + 오늘 영상 없으면 자동 제작 | 클라우드에서 무음으로 한 바퀴 |
+| T4 ✅ | "이걸로" → `radar produce --id` → 제작 | pytest(mock) |
 | T5 | 맥에서 실제 음성으로 1편: 길이·렌더 시간(motion M6) 기록 | 사용자가 보고 "좋다", 렌더 3분 이하 |
 
 예상: 5~7시간(T5는 맥에서 10분).
@@ -74,3 +74,11 @@
 ## 5. 결정할 것
 
 - **D1 영상 만드는 곳**: (a) 맥, 앱 열 때 (b) Actions. — 추천 (a).
+
+## 구현 기록 (2026-12-19)
+
+- `dashboard/make.py`: 단계 고르기(`plan_steps`, 대본 id가 선택과 다르면 대본부터, 영상이 대본보다 오래되면 카드·영상), 뒤에서 실행(`radar produce` → `radar.cards` → `radar.motion`), 잠금 `.making`, 기록 `make_log.txt`, 새 대본이면 옛 `captions.md`를 `captions.prev.md`로.
+- 게시 막기: 만드는 중, 영상 없음, 무음 미리보기, 영상이 다른 소재일 때.
+- 앱: ④에 진행 표시(10초 새로고침)·"다시 만들기"·만들기 기록, "이걸로" 누르면 새 소재로 다시 만들기. `python -m dashboard`는 열 때 git pull + 최근 날짜 자동 제작(`--no-make`로 끔).
+- 클라우드 확인: 12-18 실제 대본으로 카드 → 영상(무음) 성공(약 2분), 화면에 영상·카드·게시 막힘 표시.
+- 맥에서 처음 한 번: `cd video && npm ci`, `pip install -r radar/requirements-media.txt -r dashboard/requirements.txt`, 환경 변수 `GEMINI_API_KEY`.

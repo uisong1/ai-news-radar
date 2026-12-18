@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ queue.date }} · 오늘의 AI 한 장{% endblock %}
+{% block head %}{% if make.making %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
 {% block body %}
 <header class="top">
   <div class="brand">오늘의 AI 한 장 <span>대시보드</span></div>
@@ -53,6 +54,11 @@
 
   <section class="col right" aria-labelledby="h-out">
     <h2 id="h-out">④ 완성본</h2>
+    <div class="make" id="out">
+      {% if make.making %}<p class="making" role="status">만드는 중: {{ make.step }} <small>(10초마다 새로고침)</small></p>
+      {% else %}<form method="post" action="/d/{{ queue.date }}/make"><button class="ghost">다시 만들기</button></form>{% endif %}
+      {% if make.log %}<details {% if '멈춤' in make.log %}open{% endif %}><summary>만들기 기록</summary><pre class="note">{{ make.log }}</pre></details>{% endif %}
+    </div>
     <div class="media">
       <div class="phone">
         {% if media.video %}<video src="/files/{{ queue.date }}/video_9x16.mp4" controls playsinline></video>
@@ -91,7 +97,8 @@
         </tbody>
       </table>
       <label class="consent"><input type="checkbox" name="consent"> 영상·캡션을 직접 확인했고, 이 내용으로 게시하는 데 동의합니다.</label>
-      <button class="primary">게시(시험)</button>
+      {% if publish_block %}<p class="flash err">{{ publish_block }}</p>{% endif %}
+      <button class="primary" {% if publish_block %}disabled{% endif %}>게시(시험)</button>
       {% if publish_log %}<details><summary>게시 기록</summary><pre class="note">{{ publish_log }}</pre></details>{% endif %}
     </form>
   </section>

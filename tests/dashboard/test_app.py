@@ -19,8 +19,16 @@ def root(tmp_path):
 
 
 @pytest.fixture
-def client(root):
-    return TestClient(create_app(root))
+def started():
+    return []
+
+
+@pytest.fixture
+def client(root, started):
+    def fake_start(root_, date, steps):
+        started.append((date, steps))
+        return bool(steps)
+    return TestClient(create_app(root, start=fake_start))
 
 
 def test_index_redirects_to_latest(client):
@@ -62,7 +70,27 @@ def test_save_captions_and_human_line(client, root):
     assert (root / "out" / DAY / "human_line.txt").read_text(encoding="utf-8") == "써 보니 좋다\n"
 
 
+def test_publish_blocked_until_video_exists(client, root):
+    r = client.post(f"/d/{DAY}/publish", data={
+        "pub_YouTube": "on", "privacy_YouTube": "private", "consent": "on"}, follow_redirects=False)
+    assert "err=" in r.headers["location"]
+    assert not (root / "out" / DAY / "publish_log.md").exists()
+
+
+def test_select_starts_new_script(client, started):
+    client.post(f"/d/{DAY}/select", data={"item_id": "hn-demo002"})
+    assert started == [(DAY, ["script", "cards", "video"])]
+
+
+def test_remake_button_starts_cards_and_video(client, root, started):
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
+    r = client.post(f"/d/{DAY}/make", follow_redirects=False)
+    assert "msg=" in r.headers["location"]
+    assert started == [(DAY, ["cards", "video"])]
+
+
 def test_publish_rejects_without_consent_and_logs_dry_run(client, root):
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
     log = root / "out" / DAY / "publish_log.md"
     r = client.post(f"/d/{DAY}/publish", data={"pub_YouTube": "on", "privacy_YouTube": "private"},
                     follow_redirects=False)
