@@ -225,4 +225,5 @@
 
 **승인됨** 2026-12-14. 다음: P1(매일 수집)·P8(앱 뼈대) 세부 plan.
 
+- 2026-12-19: 매일 완성본 자동 만들기 plan 초안 → [daily-produce.plan.md](daily-produce.plan.md) (메모·승인 대기).
 - 2026-12-14: P8 뼈대 완료 → [p8-app.plan.md](p8-app.plan.md) (`dashboard/`, 게시 버튼은 시험용). P7 세부 plan 초안 → [p7-publish.plan.md](p7-publish.plan.md) (메모·승인 대기).

@@ -19,8 +19,16 @@ def root(tmp_path):
 
 
 @pytest.fixture
-def client(root):
-    return TestClient(create_app(root))
+def started():
+    return []
+
+
+@pytest.fixture
+def client(root, started):
+    def fake_start(root_, date, steps):
+        started.append((date, steps))
+        return bool(steps)
+    return TestClient(create_app(root, start=fake_start))
 
 
 def test_index_redirects_to_latest(client):
@@ -62,7 +70,27 @@ def test_save_captions_and_human_line(client, root):
     assert (root / "out" / DAY / "human_line.txt").read_text(encoding="utf-8") == "써 보니 좋다\n"
 
 
+def test_publish_blocked_until_video_exists(client, root):
+    r = client.post(f"/d/{DAY}/publish", data={
+        "pub_YouTube": "on", "privacy_YouTube": "private", "consent": "on"}, follow_redirects=False)
+    assert "err=" in r.headers["location"]
+    assert not (root / "out" / DAY / "publish_log.md").exists()
+
+
+def test_select_starts_new_script(client, started):
+    client.post(f"/d/{DAY}/select", data={"item_id": "hn-demo002"})
+    assert started == [(DAY, ["script", "cards", "video"])]
+
+
+def test_remake_button_starts_cards_and_video(client, root, started):
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
+    r = client.post(f"/d/{DAY}/make", follow_redirects=False)
+    assert "msg=" in r.headers["location"]
+    assert started == [(DAY, ["cards", "video"])]
+
+
 def test_publish_rejects_without_consent_and_logs_dry_run(client, root):
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
     log = root / "out" / DAY / "publish_log.md"
     r = client.post(f"/d/{DAY}/publish", data={"pub_YouTube": "on", "privacy_YouTube": "private"},
                     follow_redirects=False)
@@ -76,3 +104,21 @@ def test_files_serves_media_only(client):
     assert client.get(f"/files/{DAY}/carousel/01.png").status_code == 200
     assert client.get(f"/files/{DAY}/captions.md").status_code == 404
     assert client.get(f"/files/{DAY}/..%2F..%2Fvault%2F%EC%88%98%EC%A7%91%2F{DAY}.md").status_code == 404
+
+
+def test_live_publish_calls_publisher_and_shows_failures(root):
+    from radar.publish.base import PublishResult
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
+    calls = []
+
+    def publisher(root_, date, privacy):
+        calls.append(privacy)
+        return [PublishResult("YouTube", True, url="u"), PublishResult("틱톡", False, error="감사 전")]
+
+    client = TestClient(create_app(root, start=lambda *a: False, publisher=publisher))
+    assert "실제 게시" in client.get(f"/d/{DAY}").text
+    r = client.post(f"/d/{DAY}/publish", data={
+        "pub_YouTube": "on", "privacy_YouTube": "private",
+        "pub_틱톡": "on", "privacy_틱톡": "private", "consent": "on"}, follow_redirects=False)
+    assert calls == [{"YouTube": "private", "틱톡": "private"}]
+    assert "err=" in r.headers["location"]
