@@ -36,7 +36,8 @@ def script_front(text: str) -> dict[str, str]:
     return front
 
 
-def build_posts(root: Path, day: str, privacy: dict[str, str]) -> tuple[dict[str, Post], str | None]:
+def build_posts(root: Path, day: str, privacy: dict[str, str],
+                options: dict[str, dict] | None = None) -> tuple[dict[str, Post], str | None]:
     out_dir = root / "out" / day
     caps_file, script_file = out_dir / "captions.md", root / "scripts" / f"{day}.md"
     if not caps_file.is_file():
@@ -48,5 +49,6 @@ def build_posts(root: Path, day: str, privacy: dict[str, str]) -> tuple[dict[str
         caption = captions.get(platform, "").strip()
         if not caption:
             raise PublishError(f"{platform} 캡션이 비어 있어요")
-        posts[platform] = Post(out_dir / "video_9x16.mp4", front.get("title", ""), caption, level)
+        posts[platform] = Post(out_dir / "video_9x16.mp4", front.get("title", ""), caption, level,
+                               dict((options or {}).get(platform, {})))
     return posts, front.get("id")

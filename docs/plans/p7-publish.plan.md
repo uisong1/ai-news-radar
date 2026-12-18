@@ -72,5 +72,5 @@ dashboard/app.py          # /publish가 runner를 부름. RADAR_PUBLISH=live일 
 - 남은 것:
   - T1(사용자): 각 콘솔에서 앱 만들기, 리디렉션 주소 등록, 환경 변수(`YOUTUBE_CLIENT_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `X_CLIENT_ID`(+`X_CLIENT_SECRET`)), `python -m radar.publish.auth <플랫폼>` 한 번씩. 인스타는 Meta 앱에서 장기 토큰을 받아 `--token --user-id`로 저장.
   - T3–T6 실제 비공개 시험 1건씩.
-  - 틱톡 감사 대비: 게시 화면에 틱톡 계정 이름 표시, 공개 범위를 creator_info 값으로 보여 주기, 음악 사용 확인 문구(틱톡 가이드). 감사 신청 전에 앱에 붙인다.
+  - ~~틱톡 감사 대비 화면~~ ✅ 2026-12-19: `dashboard/tiktok_form.py` + 게시 칸의 "틱톡 설정". 화면을 열 때마다 creator_info를 새로 받아 계정 이름, 공개 범위(그 계정이 준 값만, 기본값 없음), 댓글·듀엣·스티치(기본 꺼짐, 계정에서 막힌 건 회색), 상업 콘텐츠 공개(내 브랜드/브랜디드, 브랜디드는 나만 보기 불가), 음악 사용 확인·브랜디드 정책 동의 문구(링크), 최대 길이 확인, "몇 분 걸릴 수 있어요" 안내. 감사 신청 때 이 화면을 녹화해 내면 된다.
   - 인스타 Graph API 버전은 `RADAR_IG_GRAPH_VERSION`(기본 v21.0), 시험 때 최신으로 맞춤.

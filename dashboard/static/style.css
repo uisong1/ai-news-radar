@@ -53,3 +53,8 @@ code{background:#efeee9;padding:1px 5px;border-radius:4px}
 .making{margin:0;color:var(--acc);font-weight:600}
 button[disabled]{opacity:.45;cursor:not-allowed}
 .badge.live{background:#ffe4e0;color:#b4231a}
+.tiktok{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:12px 0}
+.tiktok legend{font-weight:600;padding:0 4px}
+.tiktok .row{display:flex;flex-wrap:wrap;gap:14px;margin:6px 0}
+.tiktok .off{opacity:.45}
+.tiktok .small{font-size:12px;color:var(--mute)}

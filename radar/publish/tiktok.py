@@ -42,16 +42,31 @@ def _post(request, path: str, token: str, body: dict) -> dict:
     return data.get("data") or {}
 
 
+POST_INFO_KEYS = ("disable_comment", "disable_duet", "disable_stitch",
+                  "brand_organic_toggle", "brand_content_toggle")
+
+
+def creator_info(token: str, request=http.request) -> dict:
+    """계정 이름·공개 범위 선택지·막힌 상호작용·최대 길이. 게시 화면을 열 때마다 새로 받는다(틱톡 가이드)."""
+    return _post(request, "creator_info/query/", token, {})
+
+
+def post_info(post: Post, level: str) -> dict:
+    info = {"title": post.caption[:TITLE_MAX], "privacy_level": level}
+    info |= {k: bool(post.options[k]) for k in POST_INFO_KEYS if k in post.options}
+    return info
+
+
 def upload(post: Post, token: str, request=http.request, sleep=time.sleep) -> str:
     size = check_video(post)
-    info = _post(request, "creator_info/query/", token, {})
-    level = PRIVACY.get(post.privacy)
+    info = creator_info(token, request)
+    level = post.options.get("privacy_level") or PRIVACY.get(post.privacy)
     if level not in (info.get("privacy_level_options") or []):
         raise PublishError(f"이 계정에서 고를 수 없는 공개 범위예요({level}). "
                            f"가능: {', '.join(info.get('privacy_level_options') or [])}")
     chunk, count = chunk_plan(size)
     init = _post(request, "video/init/", token, {
-        "post_info": {"title": post.caption[:TITLE_MAX], "privacy_level": level},
+        "post_info": post_info(post, level),
         "source_info": {"source": "FILE_UPLOAD", "video_size": size,
                         "chunk_size": chunk, "total_chunk_count": count},
     })

@@ -90,12 +90,37 @@
           <td><label><input type="checkbox" name="pub_{{ p }}"> {{ p }}</label></td>
           <td><select name="privacy_{{ p }}" aria-label="{{ p }} 공개 범위">
             <option value="" selected disabled>고르세요</option>
-            {% for k, label in privacy_labels.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+            {% if p == '틱톡' and tiktok and not tiktok.error %}
+              {% for k, label in tiktok.levels %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+            {% else %}
+              {% for k, label in privacy_labels.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+            {% endif %}
           </select></td>
         </tr>
         {% endfor %}
         </tbody>
       </table>
+      {% if tiktok %}
+      <fieldset class="tiktok">
+        <legend>틱톡 설정</legend>
+        {% if tiktok.error %}<p class="flash err">틱톡에 올릴 수 없어요: {{ tiktok.error }}</p>
+        {% else %}
+        <p>올릴 계정: <strong>{{ tiktok.nickname }}</strong></p>
+        {% if tiktok.too_long %}<p class="flash err">영상이 이 계정의 최대 길이({{ tiktok.max_sec }}초)보다 길어요.</p>{% endif %}
+        <div class="row">
+          {% for key, label, disabled in tiktok.interactions %}
+          <label {% if disabled %}class="off" title="틱톡 계정 설정에서 꺼져 있어요"{% endif %}><input type="checkbox" name="tt_{{ key }}" {% if disabled %}disabled{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <label><input type="checkbox" name="tt_disclose" id="tt_disclose"> 상업 콘텐츠 공개 (광고·협찬이면 켜세요)</label>
+        <div class="row brand">
+          <label><input type="checkbox" name="tt_your_brand"> 내 브랜드 <small>→ "홍보 콘텐츠" 표시</small></label>
+          <label><input type="checkbox" name="tt_branded"> 브랜디드 콘텐츠 <small>→ "유료 파트너십" 표시, 나만 보기 불가</small></label>
+        </div>
+        <p class="small">게시하면 틱톡 <a href="{{ tiktok.music_url }}" target="_blank" rel="noopener">음악 사용 확인</a>에 동의하는 것이고, 브랜디드 콘텐츠를 고르면 <a href="{{ tiktok.branded_url }}" target="_blank" rel="noopener">브랜디드 콘텐츠 정책</a>에도 동의하는 거예요. 올린 뒤 프로필에 보이기까지 몇 분 걸릴 수 있어요.</p>
+        {% endif %}
+      </fieldset>
+      {% endif %}
       <label class="consent"><input type="checkbox" name="consent"> 영상·캡션을 직접 확인했고, 이 내용으로 게시하는 데 동의합니다.</label>
       {% if publish_block %}<p class="flash err">{{ publish_block }}</p>{% endif %}
       <button class="primary" {% if publish_block %}disabled{% endif %}>{% if live %}게시{% else %}게시(시험){% endif %}</button>
