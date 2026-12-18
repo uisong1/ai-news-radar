@@ -36,10 +36,13 @@ AUTH = {
 }
 
 
-def pkce_pair() -> tuple[str, str]:
+def pkce_pair(platform: str = "YouTube") -> tuple[str, str]:
+    """(verifier, S256 challenge). 틱톡 데스크톱은 SHA256을 hex로, 나머지는 표준 base64url."""
     verifier = secrets.token_urlsafe(64)[:96]
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    return verifier, challenge
+    digest = hashlib.sha256(verifier.encode())
+    if platform == "틱톡":
+        return verifier, digest.hexdigest()
+    return verifier, base64.urlsafe_b64encode(digest.digest()).rstrip(b"=").decode()
 
 
 def auth_url(platform: str, client_id: str, state: str, challenge: str) -> str:
@@ -93,7 +96,7 @@ def _wait_for_code(state: str) -> str:
 def login(platform: str) -> None:
     _, env_name, _, _ = AUTH[platform]
     client_id = tokens._env(env_name)
-    verifier, challenge = pkce_pair()
+    verifier, challenge = pkce_pair(platform)
     state = secrets.token_urlsafe(16)
     url = auth_url(platform, client_id, state, challenge)
     print(f"브라우저에서 허용해 주세요:\n{url}")

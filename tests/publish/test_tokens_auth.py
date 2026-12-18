@@ -51,3 +51,9 @@ def test_auth_url_has_pkce_and_scope():
     assert q["redirect_uri"] == [auth.REDIRECT] and "youtube.upload" in q["scope"][0]
     tt = urllib.parse.parse_qs(urllib.parse.urlparse(auth.auth_url("틱톡", "k", "s", "c")).query)
     assert tt["client_key"] == ["k"] and "video.publish" in tt["scope"][0]
+
+
+def test_tiktok_pkce_is_hex():
+    import hashlib
+    verifier, challenge = auth.pkce_pair("틱톡")
+    assert challenge == hashlib.sha256(verifier.encode()).hexdigest()
