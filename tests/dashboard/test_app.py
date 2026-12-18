@@ -111,14 +111,37 @@ def test_live_publish_calls_publisher_and_shows_failures(root):
     (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
     calls = []
 
-    def publisher(root_, date, privacy):
+    def publisher(root_, date, privacy, options):
         calls.append(privacy)
         return [PublishResult("YouTube", True, url="u"), PublishResult("틱톡", False, error="감사 전")]
 
-    client = TestClient(create_app(root, start=lambda *a: False, publisher=publisher))
+    info = {"creator_nickname": "오늘의AI", "privacy_level_options": ["SELF_ONLY"]}
+    client = TestClient(create_app(root, start=lambda *a: False, publisher=publisher,
+                                   tiktok_info=lambda: info))
     assert "실제 게시" in client.get(f"/d/{DAY}").text
     r = client.post(f"/d/{DAY}/publish", data={
         "pub_YouTube": "on", "privacy_YouTube": "private",
-        "pub_틱톡": "on", "privacy_틱톡": "private", "consent": "on"}, follow_redirects=False)
-    assert calls == [{"YouTube": "private", "틱톡": "private"}]
+        "pub_틱톡": "on", "privacy_틱톡": "SELF_ONLY", "consent": "on"}, follow_redirects=False)
+    assert calls == [{"YouTube": "private", "틱톡": "SELF_ONLY"}]
     assert "err=" in r.headers["location"]
+
+
+def test_live_tiktok_panel_and_rules(root):
+    (root / "out" / DAY / "video_9x16.mp4").write_bytes(b"x")
+    calls = []
+    info = {"creator_nickname": "오늘의AI", "privacy_level_options": ["SELF_ONLY"],
+            "duet_disabled": True}
+    client = TestClient(create_app(root, start=lambda *a: False,
+                                   publisher=lambda *a: calls.append(a) or [],
+                                   tiktok_info=lambda: info))
+    page = client.get(f"/d/{DAY}").text
+    assert "오늘의AI" in page and "나만 보기" in page and "음악 사용 확인" in page
+    r = client.post(f"/d/{DAY}/publish", data={
+        "pub_틱톡": "on", "privacy_틱톡": "PUBLIC_TO_EVERYONE", "consent": "on"},
+        follow_redirects=False)
+    assert "err=" in r.headers["location"] and calls == []
+    client.post(f"/d/{DAY}/publish", data={
+        "pub_틱톡": "on", "privacy_틱톡": "SELF_ONLY", "tt_comment": "on", "tt_duet": "on",
+        "consent": "on"})
+    options = calls[0][3]["틱톡"]
+    assert options["disable_comment"] is False and options["disable_duet"] is True

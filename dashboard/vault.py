@@ -169,14 +169,16 @@ class PublishRequest:
     consent: bool
 
 
-def validate_publish(req: PublishRequest) -> list[str]:
-    """게시 전 확인. 오류 문구 목록(비면 통과)."""
+def validate_publish(req: PublishRequest, tiktok_levels: tuple[str, ...] = ()) -> list[str]:
+    """게시 전 확인. 오류 문구 목록(비면 통과). 실제 게시 때 틱톡은 creator_info 값(tiktok_levels)을 받는다."""
     errors = []
     if not req.platforms:
         errors.append("게시할 플랫폼을 하나 이상 고르세요.")
     for p in req.platforms:
         if p not in PLATFORMS:
             errors.append(f"모르는 플랫폼: {p}")
+        elif p == "틱톡" and tiktok_levels:
+            continue  # 틱톡 공개 범위는 tiktok_form.parse가 확인
         elif req.privacy.get(p) not in PRIVACY_OPTIONS:
             errors.append(f"{p} 공개 범위를 고르세요.")
     if not req.consent:

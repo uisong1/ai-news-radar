@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from . import make, vault
+from . import make, tiktok_form, vault
 from .paths import is_valid_date, is_valid_item_id, safe_join, servable_file
 
 log = logging.getLogger(__name__)
@@ -51,20 +51,32 @@ def _media(out_dir: Path) -> dict:
     }
 
 
-def live_publish(root: Path, date: str, privacy: dict[str, str]) -> list:
+def live_publish(root: Path, date: str, privacy: dict[str, str], options: dict) -> list:
     """P7 실제 게시. 앱을 RADAR_PUBLISH=live로 띄웠을 때만 쓴다."""
     from radar.publish.package import build_posts
     from radar.publish.runner import run
 
-    posts, item_id = build_posts(root, date, privacy)
+    posts, item_id = build_posts(root, date, privacy, options)
     return run(root / "out" / date, posts, item_id)
 
 
-def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
-    """start: 완성본 만들기 시작 함수, publisher: 실제 게시 함수(없으면 시험 모드).
-    둘 다 테스트에서 바꿔 끼운다."""
+def live_tiktok_info() -> dict:
+    """틱톡 creator_info(게시 화면을 열 때마다 새로). 실패하면 {"error": 이유}."""
+    from radar.publish import tiktok, tokens
+
+    try:
+        return tiktok.creator_info(tokens.access_token("틱톡"))
+    except Exception as exc:  # 로그인 안 됨, 게시 불가 상태 등: 화면에 이유만 보여 준다
+        return {"error": str(exc)[:300]}
+
+
+def create_app(root: Path, start=make.start, publisher=None, tiktok_info=None) -> FastAPI:
+    """start: 완성본 만들기 시작 함수, publisher: 실제 게시 함수(없으면 시험 모드),
+    tiktok_info: 틱톡 계정 정보 함수. 모두 테스트에서 바꿔 끼운다."""
     if publisher is None and os.environ.get("RADAR_PUBLISH") == "live":
         publisher = live_publish
+    if publisher is not None and tiktok_info is None:
+        tiktok_info = live_tiktok_info
     root = root.resolve()
     app = FastAPI(title="오늘의 AI 한 장 대시보드", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -97,6 +109,7 @@ def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
         odir = out_dir(date)
         script_text = _read(safe_join(root, "scripts", f"{date}.md")) or None
         status = make.read_status(odir)
+        status_meta = _read(odir / "video_meta.txt")
         context = {
             "make": status,
             "publish_block": make.publish_block_reason(odir, script_text, queue.selected_id),
@@ -112,6 +125,7 @@ def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
             "platforms": vault.PLATFORMS,
             "privacy_labels": vault.PRIVACY_LABELS,
             "live": publisher is not None,
+            "tiktok": tiktok_form.view(tiktok_info(), status_meta) if tiktok_info else None,
             "msg": msg[:200],
             "err": err[:500],
         }
@@ -169,7 +183,16 @@ def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
             privacy={p: str(form.get(f"privacy_{p}", "")) for p in platforms},
             consent=form.get("consent") == "on",
         )
-        errors = vault.validate_publish(req)
+        options: dict = {}
+        tiktok_levels: tuple[str, ...] = ()
+        if publisher is not None and tiktok_info is not None and "틱톡" in platforms:
+            info = await run_in_threadpool(tiktok_info)
+            tiktok_levels = tuple(info.get("privacy_level_options") or ()) or ("-",)
+            options["틱톡"], tt_errors = tiktok_form.parse(
+                dict(form), info, _read(out_dir(date) / "video_meta.txt"))
+        errors = vault.validate_publish(req, tiktok_levels)
+        if tiktok_levels:
+            errors += tt_errors
         queue = vault.parse_queue(_read(queue_path(date)), date)
         script_text = _read(safe_join(root, "scripts", f"{date}.md")) or None
         block = make.publish_block_reason(out_dir(date), script_text, queue.selected_id)
@@ -180,7 +203,7 @@ def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
         odir = out_dir(date)
         odir.mkdir(parents=True, exist_ok=True)
         if publisher is not None:
-            return await _publish_live(date, req)
+            return await _publish_live(date, req, options)
         entry = vault.publish_log_entry(req, queue.selected_id, datetime.now())
         log_path = odir / "publish_log.md"
         log_path.write_text(_read(log_path) + entry + "\n", encoding="utf-8")
@@ -189,11 +212,11 @@ def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
             f"/d/{date}?msg=시험 게시를 기록했어요(실제 업로드는 하지 않음)#publish",
             status_code=303)
 
-    async def _publish_live(date: str, req: vault.PublishRequest):
+    async def _publish_live(date: str, req: vault.PublishRequest, options: dict):
         from radar.publish.base import PublishError
 
         try:
-            results = await run_in_threadpool(publisher, root, date, dict(req.privacy))
+            results = await run_in_threadpool(publisher, root, date, dict(req.privacy), options)
         except PublishError as exc:
             return RedirectResponse(f"/d/{date}?err={exc}#publish", status_code=303)
         failed = [f"{r.platform}: {r.error}" for r in results if not r.ok]

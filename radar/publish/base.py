@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 PLATFORMS = ("YouTube", "인스타", "틱톡", "X")
@@ -14,6 +14,7 @@ class Post:
     title: str          # YouTube 제목(100자 안)
     caption: str        # 플랫폼별 캡션(앱의 captions.md)
     privacy: str        # private | unlisted | public (앱에서 사람이 고름)
+    options: dict = field(default_factory=dict)  # 플랫폼별 추가 설정(틱톡: privacy_level, disable_* 등)
 
 
 @dataclass(frozen=True)

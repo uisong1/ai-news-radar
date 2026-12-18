@@ -108,3 +108,12 @@ def test_missing_video_fails_before_network(tmp_path, make_post):
     post = Post(tmp_path / "없음.mp4", "t", "c", "private")
     with pytest.raises(PublishError, match="영상 파일"):
         youtube.upload(post, "tok", request=FakeHTTP([]))
+
+
+def test_tiktok_uses_app_options(make_post):
+    from radar.publish.base import Post
+    post = make_post("private")
+    post = Post(post.video, post.title, post.caption, "private",
+                {"privacy_level": "SELF_ONLY", "disable_comment": True, "brand_organic_toggle": False})
+    info = tiktok.post_info(post, "SELF_ONLY")
+    assert info["disable_comment"] is True and info["brand_organic_toggle"] is False
