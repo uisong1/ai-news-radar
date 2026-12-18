@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from . import make, vault
 from .paths import is_valid_date, is_valid_item_id, safe_join, servable_file
@@ -49,8 +51,20 @@ def _media(out_dir: Path) -> dict:
     }
 
 
-def create_app(root: Path, start=make.start) -> FastAPI:
-    """start: 완성본 만들기 시작 함수(테스트에서 바꿔 끼움)."""
+def live_publish(root: Path, date: str, privacy: dict[str, str]) -> list:
+    """P7 실제 게시. 앱을 RADAR_PUBLISH=live로 띄웠을 때만 쓴다."""
+    from radar.publish.package import build_posts
+    from radar.publish.runner import run
+
+    posts, item_id = build_posts(root, date, privacy)
+    return run(root / "out" / date, posts, item_id)
+
+
+def create_app(root: Path, start=make.start, publisher=None) -> FastAPI:
+    """start: 완성본 만들기 시작 함수, publisher: 실제 게시 함수(없으면 시험 모드).
+    둘 다 테스트에서 바꿔 끼운다."""
+    if publisher is None and os.environ.get("RADAR_PUBLISH") == "live":
+        publisher = live_publish
     root = root.resolve()
     app = FastAPI(title="오늘의 AI 한 장 대시보드", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -97,6 +111,7 @@ def create_app(root: Path, start=make.start) -> FastAPI:
             "publish_log": _read(odir / "publish_log.md"),
             "platforms": vault.PLATFORMS,
             "privacy_labels": vault.PRIVACY_LABELS,
+            "live": publisher is not None,
             "msg": msg[:200],
             "err": err[:500],
         }
@@ -164,6 +179,8 @@ def create_app(root: Path, start=make.start) -> FastAPI:
             return RedirectResponse(f"/d/{date}?err={' '.join(errors)}#publish", status_code=303)
         odir = out_dir(date)
         odir.mkdir(parents=True, exist_ok=True)
+        if publisher is not None:
+            return await _publish_live(date, req)
         entry = vault.publish_log_entry(req, queue.selected_id, datetime.now())
         log_path = odir / "publish_log.md"
         log_path.write_text(_read(log_path) + entry + "\n", encoding="utf-8")
@@ -171,6 +188,21 @@ def create_app(root: Path, start=make.start) -> FastAPI:
         return RedirectResponse(
             f"/d/{date}?msg=시험 게시를 기록했어요(실제 업로드는 하지 않음)#publish",
             status_code=303)
+
+    async def _publish_live(date: str, req: vault.PublishRequest):
+        from radar.publish.base import PublishError
+
+        try:
+            results = await run_in_threadpool(publisher, root, date, dict(req.privacy))
+        except PublishError as exc:
+            return RedirectResponse(f"/d/{date}?err={exc}#publish", status_code=303)
+        failed = [f"{r.platform}: {r.error}" for r in results if not r.ok]
+        done = [r.platform for r in results if r.ok]
+        log.info("게시 %s 성공 %s 실패 %d", date, done, len(failed))
+        if failed:
+            return RedirectResponse(f"/d/{date}?err=실패 {' / '.join(failed)}#publish", status_code=303)
+        note = f"게시 완료: {', '.join(done)}" if done else "이미 다 게시돼 있어요"
+        return RedirectResponse(f"/d/{date}?msg={note}#publish", status_code=303)
 
     @app.get("/files/{date}/{rel:path}")
     def files(date: str, rel: str):

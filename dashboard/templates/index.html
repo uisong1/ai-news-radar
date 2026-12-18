@@ -81,7 +81,7 @@
     </form>
 
     <form method="post" action="/d/{{ queue.date }}/publish" class="publish" id="publish">
-      <h2>⑤ 게시 <span class="badge">시험 모드: 실제로 올리지 않음</span></h2>
+      <h2>⑤ 게시 {% if live %}<span class="badge live">실제 게시: 누르면 바로 올라가요</span>{% else %}<span class="badge">시험 모드: 실제로 올리지 않음</span>{% endif %}</h2>
       <table>
         <thead><tr><th>올릴 곳</th><th>공개 범위</th></tr></thead>
         <tbody>
@@ -98,7 +98,7 @@
       </table>
       <label class="consent"><input type="checkbox" name="consent"> 영상·캡션을 직접 확인했고, 이 내용으로 게시하는 데 동의합니다.</label>
       {% if publish_block %}<p class="flash err">{{ publish_block }}</p>{% endif %}
-      <button class="primary" {% if publish_block %}disabled{% endif %}>게시(시험)</button>
+      <button class="primary" {% if publish_block %}disabled{% endif %}>{% if live %}게시{% else %}게시(시험){% endif %}</button>
       {% if publish_log %}<details><summary>게시 기록</summary><pre class="note">{{ publish_log }}</pre></details>{% endif %}
     </form>
   </section>

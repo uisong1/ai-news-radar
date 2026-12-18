@@ -1,6 +1,6 @@
 # P7 원클릭 게시 plan (초안)
 
-> **상태: 초안, 사용자 메모·승인 대기 (2026-12-14 작성).** 승인 전에는 실제 업로드 코드를 만들지 않는다. 지금 P8 앱의 게시 버튼은 시험(기록만)이다.
+> **상태: 승인됨 (2026-12-19 03:33 KST, 사용자 카드 "둘 다 추천대로 승인"). X1 (a) X 처음부터, X2 실제 채널 비공개 시험(인스타는 게시 후 보관), X3 `radar/publish/`.** T2·T7과 T3–T6의 코드는 완료(가짜 HTTP로 테스트). 실제 시험 게시는 사용자가 앱·키를 만든 뒤(T1).
 
 - 상위: [roadmap.plan.md](roadmap.plan.md) P7, 결정 7(공식 API 직접 연결)·결정 9(맥 확인 화면)
 - 화면: [p8-app.plan.md](p8-app.plan.md) ⑤ 게시 패널에 붙인다
@@ -50,15 +50,27 @@ dashboard/app.py          # /publish가 runner를 부름. RADAR_PUBLISH=live일 
 | Task | 내용 | 완료 기준 |
 |---|---|---|
 | T1 | 0단계 신청 확인(인스타 프로페셔널·Meta 앱, 틱톡 앱·감사 신청, YouTube API 프로젝트, X 개발자 계정·결제 여부) | 사용자가 계정·앱 만든 뒤 키 4종이 맥에 있음 |
-| T2 | `runner.py` + 로그 형식 + 중복 방지, 플랫폼은 가짜 함수로 | pytest(네트워크 없음) 통과 |
-| T3 | YouTube 연결, 비공개로 1건 시험 | 비공개 영상 링크가 로그에 남음 |
-| T4 | 틱톡 연결, SELF_ONLY로 1건 시험 | 나만 보기 게시 확인 |
-| T5 | 인스타 연결(재개형 업로드), 시험 계정 또는 보관 처리 | 릴스 게시 후 링크 기록 |
-| T6 | X 연결(결정 X1 뒤) | 글 1개 게시 확인 |
-| T7 | 앱에 결과 표시(플랫폼별 ✓/✗, 링크, 다시 시도) | 화면 점검(browser-qa) |
+| T2 ✅ | `runner.py` + 로그 형식 + 중복 방지, 플랫폼은 가짜 함수로 | pytest(네트워크 없음) 통과 |
+| T3 (코드 ✅, 실제 시험 남음) | YouTube 연결, 비공개로 1건 시험 | 비공개 영상 링크가 로그에 남음 |
+| T4 (코드 ✅, 실제 시험 남음) | 틱톡 연결, SELF_ONLY로 1건 시험 | 나만 보기 게시 확인 |
+| T5 (코드 ✅, 실제 시험 남음) | 인스타 연결(재개형 업로드), 시험 계정 또는 보관 처리 | 릴스 게시 후 링크 기록 |
+| T6 (코드 ✅, 실제 시험 남음) | X 연결(결정 X1 뒤) | 글 1개 게시 확인 |
+| T7 ✅ | 앱에 결과 표시(플랫폼별 ✓/✗, 링크, 다시 시도) | 화면 점검(browser-qa) |
 
 ## 5. 결정할 것
 
 - **X1. X 게시 비용**: 주 3편이면 월 약 $0.2(URL 없이). (a) 처음부터 붙임 (b) 3개 플랫폼 먼저, X는 반응 보고. — 추천: (a). 비용이 작고 버튼 하나 약속을 지킬 수 있다. 단 X 개발자 계정 결제 등록이 필요하다.
 - **X2. 시험 게시 계정**: 실제 채널에 비공개로 시험 vs 시험용 계정. — 추천: 실제 채널 비공개(유튜브·틱톡). 인스타는 비공개 게시가 없어 게시 후 바로 보관 처리.
 - **X3. 코드 위치**: `radar/publish/`(파이프라인 패키지) vs `dashboard/publish/`. — 추천: `radar/publish/`. CLI `python -m radar publish out/날짜`(pipeline.plan.md)와 앱이 같은 코드를 쓴다.
+
+## 구현 기록 (2026-12-19)
+
+- `radar/publish/`: `youtube.py`(재개형 업로드), `tiktok.py`(creator_info → init FILE_UPLOAD → 조각 PUT → 상태 확인), `instagram.py`(릴스 재개형 업로드 → 처리 확인 → media_publish → permalink), `x.py`(v2 initialize/append/finalize/상태 → 글, 링크는 빼서 $0.015), `runner.py`(이미 성공한 곳 건너뛰기, 실패해도 계속, `publish_log.md`에 ✓/✗), `tokens.py`(`~/.config/radar/tokens.json` 권한 600, YouTube·틱톡·X 자동 갱신), `auth.py`(처음 로그인, PKCE, 리디렉션 `http://127.0.0.1:8770/callback`), `package.py`(captions.md + 대본 제목 → 플랫폼별 글), `__main__.py`(앱 없이 `python -m radar.publish 날짜 --platform YouTube=private --yes`).
+- 앱: `RADAR_PUBLISH=live`로 띄울 때만 실제 게시(배지 빨강 "실제 게시"). 아니면 지금처럼 시험 기록. 영상 없음·무음·다른 소재·만드는 중이면 버튼이 꺼짐(daily-produce.plan.md).
+- 공개 범위: 인스타·X는 공개만 받음(그 외 고르면 올리기 전에 막음). 틱톡은 creator_info가 준 값만(감사 전엔 나만 보기).
+- 2026-12 문서로 확인한 엔드포인트: [X 청크 업로드](https://docs.x.com/x-api/media/quickstart/media-upload-chunked), [틱톡 Direct Post](https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post), [인스타 재개형 업로드](https://developers.facebook.com/documentation/instagram-platform/content-publishing/resumable-uploads).
+- 남은 것:
+  - T1(사용자): 각 콘솔에서 앱 만들기, 리디렉션 주소 등록, 환경 변수(`YOUTUBE_CLIENT_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `X_CLIENT_ID`(+`X_CLIENT_SECRET`)), `python -m radar.publish.auth <플랫폼>` 한 번씩. 인스타는 Meta 앱에서 장기 토큰을 받아 `--token --user-id`로 저장.
+  - T3–T6 실제 비공개 시험 1건씩.
+  - 틱톡 감사 대비: 게시 화면에 틱톡 계정 이름 표시, 공개 범위를 creator_info 값으로 보여 주기, 음악 사용 확인 문구(틱톡 가이드). 감사 신청 전에 앱에 붙인다.
+  - 인스타 Graph API 버전은 `RADAR_IG_GRAPH_VERSION`(기본 v21.0), 시험 때 최신으로 맞춤.

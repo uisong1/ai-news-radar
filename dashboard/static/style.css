@@ -52,3 +52,4 @@ code{background:#efeee9;padding:1px 5px;border-radius:4px}
 .make details{flex-basis:100%}
 .making{margin:0;color:var(--acc);font-weight:600}
 button[disabled]{opacity:.45;cursor:not-allowed}
+.badge.live{background:#ffe4e0;color:#b4231a}
