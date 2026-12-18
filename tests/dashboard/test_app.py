@@ -145,3 +145,15 @@ def test_live_tiktok_panel_and_rules(root):
         "consent": "on"})
     options = calls[0][3]["틱톡"]
     assert options["disable_comment"] is False and options["disable_duet"] is True
+
+
+def test_weekly_report_page(client, root):
+    assert "아직 주간 분석이 없어요" in client.get("/weekly").text
+    wdir = root / "vault" / "주간분석"
+    wdir.mkdir(parents=True, exist_ok=True)
+    (wdir / "2026-12-20.md").write_text("---\ndate: 2026-12-20\n---\n# 주간 분석\n앱 기능 후보: 자막 크기\n",
+                                        encoding="utf-8")
+    page = client.get("/weekly").text
+    assert "앱 기능 후보: 자막 크기" in page and "date: 2026" not in page
+    assert client.get("/weekly/2026-01-01").status_code == 404
+    assert client.get("/weekly/..%2F..%2Fx").status_code == 404

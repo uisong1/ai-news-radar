@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}주간 분석 · 오늘의 AI 한 장{% endblock %}
+{% block body %}
+<header class="top">
+  <div class="brand"><a href="/">오늘의 AI 한 장</a> <span>주간 분석</span></div>
+  <nav class="datepick">
+    {% for w in weeks %}<a href="/weekly/{{ w }}" {% if w == week %}aria-current="page"{% endif %}>{{ w }}</a>{% endfor %}
+  </nav>
+</header>
+<main class="weekly">
+  {% if report %}<pre class="note tall">{{ report }}</pre>
+  {% else %}<p>아직 주간 분석이 없어요. 매주 일요일 09:00에 <code>vault/주간분석/</code>에 쌓여요.</p>{% endif %}
+</main>
+{% endblock %}

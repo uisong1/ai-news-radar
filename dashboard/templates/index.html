@@ -10,6 +10,7 @@
       {% for d in dates %}<option value="{{ d }}" {% if d == queue.date %}selected{% endif %}>{{ d }}</option>{% endfor %}
     </select>
   </form>
+  <a class="weekly-link" href="/weekly">주간 분석</a>
   <div class="meta">수집 {{ queue.meta.get('collected', '?') }}개 → 후보 {{ queue.candidates|length }}개</div>
 </header>
 
