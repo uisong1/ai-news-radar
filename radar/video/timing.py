@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 CARD_PAD_SEC = 0.35
-TARGET_MIN_SEC, TARGET_MAX_SEC = 45.0, 60.0
+TARGET_MIN_SEC, TARGET_MAX_SEC = 30.0, 40.0  # video-length.plan.md (2026-12-20 사용자 결정)
 CAPTION_MAX_CHARS = 16
 
 # 문장 끝: . ! ? … 뒤에 공백. "4.1"은 뒤에 공백이 없어 안 나뉘고, "e.g."같은 영문 약어는 다시 붙인다.

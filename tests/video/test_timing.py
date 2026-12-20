@@ -25,9 +25,9 @@ def test_build_timeline_adds_pad():
 
 
 def test_length_warning():
-    assert length_warning(50) is None
-    assert "짧음" in length_warning(30)
-    assert "김" in length_warning(70)
+    assert length_warning(35) is None
+    assert "짧음" in length_warning(24.8)
+    assert "김" in length_warning(45)
 
 
 def test_split_caption():
