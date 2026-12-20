@@ -244,6 +244,13 @@ def create_app(root: Path, start=make.start, publisher=None, tiktok_info=None) -
             "weeks": all_weeks, "week": week,
             "report": vault.parse_frontmatter(report)[1].strip()})
 
+    @app.get("/d/{date}/status")
+    def make_status(date: str):
+        """만드는 중일 때 화면이 통째로 새로고침되지 않게, 상태만 따로 알려 준다."""
+        _check_date(date)
+        status = make.read_status(out_dir(date))
+        return {"making": status["making"], "step": status["step"]}
+
     @app.get("/files/{date}/{rel:path}")
     def files(date: str, rel: str):
         _check_date(date)

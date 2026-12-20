@@ -157,3 +157,15 @@ def test_weekly_report_page(client, root):
     assert "앱 기능 후보: 자막 크기" in page and "date: 2026" not in page
     assert client.get("/weekly/2026-01-01").status_code == 404
     assert client.get("/weekly/..%2F..%2Fx").status_code == 404
+
+
+def test_making_page_polls_status_instead_of_full_refresh(client, root):
+    out = root / "out" / DAY
+    out.mkdir(parents=True, exist_ok=True)
+    (out / ".making").write_text("2/3 카드\n", encoding="utf-8")
+    page = client.get(f"/d/{DAY}").text
+    assert 'http-equiv="refresh"' not in page
+    assert f'data-status-url="/d/{DAY}/status"' in page
+    assert client.get(f"/d/{DAY}/status").json() == {"making": True, "step": "2/3 카드"}
+    (out / ".making").unlink()
+    assert client.get(f"/d/{DAY}/status").json()["making"] is False

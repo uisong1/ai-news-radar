@@ -57,7 +57,8 @@ def plan_steps(script_text: str | None, selected_id: str | None,
 def step_command(step: str, root: Path, day: str) -> list[str]:
     py = sys.executable
     if step == "script":
-        return [py, "-m", "radar", "produce", "--root", str(root), "--date", day]
+        # 앱에서는 고른 글만: 다른 순위로 넘어가면 오래 걸리고 사람의 선택을 바꿔 버림
+        return [py, "-m", "radar", "produce", "--root", str(root), "--date", day, "--only-selected"]
     if step == "cards":
         return [py, "-m", "radar.cards", day, "--root", str(root)]
     if step == "video":
@@ -123,9 +124,12 @@ def run_steps(root: Path, day: str, steps: list[str], runner=subprocess.run) -> 
             lock.write_text(f"{i}/{len(steps)} {STEP_LABELS[step]}\n", encoding="utf-8")
             try:
                 res = runner(step_command(step, root, day), cwd=root, capture_output=True,
-                             text=True, timeout=STEP_TIMEOUT_SEC, env=os.environ.copy())
+                             text=True, timeout=STEP_TIMEOUT_SEC,
+                             env={**os.environ, "PYTHONUNBUFFERED": "1"})  # 시간 초과 때도 출력이 남게
                 code, tail = res.returncode, (res.stdout + res.stderr).strip()[-1500:]
-            except (OSError, subprocess.TimeoutExpired) as exc:
+            except subprocess.TimeoutExpired as exc:
+                code, tail = -1, f"{exc}\n{_partial_output(exc)}".strip()[-1500:]
+            except OSError as exc:
                 code, tail = -1, str(exc)
             lines.append(f"- {STEP_LABELS[step]}: {'성공' if code == 0 else f'실패({code})'}")
             if code == 0 and step == "script":
@@ -140,6 +144,17 @@ def run_steps(root: Path, day: str, steps: list[str], runner=subprocess.run) -> 
         lock.unlink(missing_ok=True)
     log.info("완성본 %s %s", day, "성공" if ok else "실패")
     return ok
+
+
+def _partial_output(exc: subprocess.TimeoutExpired) -> str:
+    """시간 초과 때도 그때까지 나온 출력을 남겨 어디서 멈췄는지 보이게 한다."""
+    parts = []
+    for chunk in (exc.stdout, exc.stderr):
+        if isinstance(chunk, bytes):
+            chunk = chunk.decode("utf-8", "replace")
+        if chunk:
+            parts.append(chunk)
+    return "".join(parts)
 
 
 def _retire_captions(out_dir: Path) -> None:
