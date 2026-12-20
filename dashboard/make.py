@@ -175,15 +175,3 @@ def start(root: Path, day: str, steps: list[str]) -> bool:
 def clear_stale_lock(root: Path, day: str) -> None:
     """앱이 꺼지면서 남은 잠금 파일 지우기(앱 시작 때만 부름)."""
     (root / "out" / day / LOCK).unlink(missing_ok=True)
-
-
-def git_pull(root: Path) -> str:
-    """레포면 git pull --ff-only. 실패해도 앱은 계속 뜬다."""
-    if not (root / ".git").exists():
-        return "git 레포 아님: 건너뜀"
-    try:
-        res = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "--quiet"],
-                             capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"git pull 실패: {exc}"
-    return "git pull 완료" if res.returncode == 0 else f"git pull 실패: {res.stderr.strip()[:300]}"

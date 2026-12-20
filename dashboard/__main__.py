@@ -6,19 +6,45 @@ import argparse
 import logging
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HOST = "127.0.0.1"  # 맥 로컬 전용. 밖에서 접속 못 하게 고정.
+PULLED_FLAG = "RADAR_DASHBOARD_PULLED"
+
+
+def _git_head(root: Path) -> str:
+    res = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                         capture_output=True, text=True, timeout=10)
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def _pull_and_restart_if_changed(root: Path) -> None:
+    """앱 코드를 불러오기 전에 git pull. 코드가 바뀌었으면 새 코드로 다시 시작한다.
+    (불러온 뒤에 pull하면 메모리엔 옛 코드가 남아 새 화면과 어긋남)"""
+    if os.environ.get(PULLED_FLAG) or not (root / ".git").exists():
+        return
+    before = _git_head(root)
+    try:
+        res = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "--quiet"],
+                             capture_output=True, text=True, timeout=60)
+        print("git pull 완료" if res.returncode == 0 else f"git pull 실패: {res.stderr.strip()[:300]}")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"git pull 실패: {exc}")
+        return
+    if _git_head(root) != before:
+        print("새 코드를 받아서 다시 시작해요")
+        os.environ[PULLED_FLAG] = "1"
+        os.execv(sys.executable, [sys.executable, "-m", "dashboard", *sys.argv[1:]])
 
 
 def _prepare_latest(root: Path) -> None:
-    """git pull 후 가장 최근 날짜의 완성본이 없거나 낡았으면 뒤에서 만들기 시작."""
+    """가장 최근 날짜의 완성본이 없거나 낡았으면 뒤에서 만들기 시작(git pull은 그 전에 끝남)."""
     from . import make, vault
     from .app import _dates
 
-    print(make.git_pull(root))
     dates = _dates(root)
     if not dates:
         return
@@ -50,6 +76,8 @@ def main() -> None:
     else:
         root = Path(args.root or os.environ.get("RADAR_ROOT") or Path(__file__).parent.parent)
 
+    if not args.sample and not args.no_make:
+        _pull_and_restart_if_changed(root.resolve())
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     import uvicorn
 
