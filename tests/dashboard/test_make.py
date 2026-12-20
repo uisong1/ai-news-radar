@@ -121,3 +121,10 @@ def test_run_steps_timeout_keeps_partial_output(tmp_path):
 
 def test_app_script_step_tries_only_the_chosen_item(tmp_path):
     assert make.step_command("script", tmp_path, "2026-12-20")[-1] == "--only-selected"
+
+
+def test_explain_shows_ids_and_times(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "2026-12-20.md").write_text("---\nid: hn-1\n---\n", encoding="utf-8")
+    text = make.explain(tmp_path, "2026-12-20", "hn-2")
+    assert "대본 id hn-1" in text and "선택 hn-2" in text and "영상 없음" in text
