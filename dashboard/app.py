@@ -131,6 +131,12 @@ def create_app(root: Path, start=make.start, publisher=None, tiktok_info=None) -
         }
         return templates.TemplateResponse(request, "index.html", context)
 
+    @app.get("/d/{date}/status")
+    def make_status(date: str):
+        _check_date(date)
+        status = make.read_status(out_dir(date))
+        return {"making": status["making"], "step": status["step"]}
+
     @app.post("/d/{date}/select")
     def select(date: str, item_id: str = Form(...)):
         _check_date(date)

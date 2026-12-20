@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ queue.date }} · 오늘의 AI 한 장{% endblock %}
-{% block head %}{% if make.making %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
 {% block body %}
 <header class="top">
   <div class="brand">오늘의 AI 한 장 <span>대시보드</span></div>
@@ -56,7 +55,20 @@
   <section class="col right" aria-labelledby="h-out">
     <h2 id="h-out">④ 완성본</h2>
     <div class="make" id="out">
-      {% if make.making %}<p class="making" role="status">만드는 중: {{ make.step }} <small>(10초마다 새로고침)</small></p>
+      {% if make.making %}<p class="making" role="status">만드는 중: <span id="make-step">{{ make.step }}</span> <small>(끝나면 자동으로 새로고침)</small></p>
+      <script>
+      // 화면 전체를 다시 그리지 않고 진행 상태만 확인. 다 만들어지면 한 번만 새로고침.
+      (function poll() {
+        setTimeout(async () => {
+          try {
+            const s = await (await fetch("/d/{{ queue.date }}/status")).json();
+            if (!s.making) return location.reload();
+            document.getElementById("make-step").textContent = s.step;
+          } catch (e) {}
+          poll();
+        }, 5000);
+      })();
+      </script>
       {% else %}<form method="post" action="/d/{{ queue.date }}/make"><button class="ghost">다시 만들기</button></form>{% endif %}
       {% if make.log %}<details {% if '멈춤' in make.log %}open{% endif %}><summary>만들기 기록</summary><pre class="note">{{ make.log }}</pre></details>{% endif %}
     </div>
