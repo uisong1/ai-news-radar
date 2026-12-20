@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from radar import settings
-from radar.analyze import call_gemini, extract_text
+from radar.analyze import QuotaExhausted, call_gemini, extract_text
 from radar.item import Item
 from radar.net import get_json
 from radar.sources import youtube
@@ -110,6 +110,10 @@ def run_weekly(day: date, vault: Path, yt_key: str, gem_key: str, model: str, no
             break
         try:
             notes[it.item_id] = analyze_video(it, gem_key, model, call)
+        except QuotaExhausted as exc:
+            print(f"[중단] {exc}. 남은 영상과 요약은 건너뜀", file=sys.stderr)
+            save("(요약 못 함: Gemini 하루 한도 초과. 아래는 그때까지 분석한 것)")
+            return path
         except Exception as exc:
             print(f"[경고] {it.item_id} 분석 실패: {exc}", file=sys.stderr)
         save("(요약 전: 분석 중)")

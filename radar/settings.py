@@ -78,7 +78,7 @@ WEEKLY_QUERIES = {
 WEEKLY_GROUP_TITLES = {"A": "비슷한 채널 (콘텐츠 개선용)", "B": "우리 방식을 가르치는 영상 (앱 기능 확장용)"}
 WEEKLY_PER_GROUP = 10
 WEEKLY_SEARCH_RESULTS = 15
-WEEKLY_BUDGET_S = 40 * 60        # 영상 분석에 쓸 시간 (Actions 60분 안에 요약·커밋까지)
+WEEKLY_BUDGET_S = 35 * 60  # 영상 분석에 쓰는 시간. 요약 호출(최대 약 8분)까지 50분 안에 끝나게
 WEEKLY_MAX_DURATION_S = 20 * 60   # Gemini 무료 하루 8시간 안에 20개가 들어가게
 
 # 선별 기준 고치기 (docs/plans/selection-fix.plan.md, 2026-12-14 승인)

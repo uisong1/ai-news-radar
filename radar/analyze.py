@@ -57,6 +57,22 @@ def extract_text(resp: dict) -> str:
 
 
 RETRY_STATUSES = (429, 500, 503)
+DAILY_QUOTA_MARK = "PerDay"           # 429 본문의 quotaId에 이게 있으면 하루 한도: 기다려도 안 풀림
+
+
+class QuotaExhausted(Exception):
+    """오늘 쓸 수 있는 Gemini 한도를 다 씀. 다시 시도하지 말고 남은 일을 멈춘다."""
+
+
+def daily_quota_hit(code: int, body: str) -> bool:
+    return code == 429 and DAILY_QUOTA_MARK in body
+
+
+def _error_body(exc: urllib.error.HTTPError) -> str:
+    try:
+        return exc.read().decode("utf-8", "replace")[:2000]
+    except Exception:
+        return ""
 BACKOFF_SECONDS = (15, 30, 60, 60)   # 무료 한도는 분당 호출 수라 1분까지 기다린다
 MIN_GAP_SECONDS = 5.0                # 연속 호출 사이 최소 간격 (분당 12회 이하)
 MAX_RETRY_AFTER = 120
@@ -88,6 +104,8 @@ def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep
             with urllib.request.urlopen(req, timeout=settings.ANALYSIS_TIMEOUT) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as exc:
+            if exc.code == 429 and daily_quota_hit(exc.code, _error_body(exc)):
+                raise QuotaExhausted("Gemini 하루 한도 초과(429, PerDay): 내일 다시 시도") from exc
             if exc.code not in RETRY_STATUSES or attempt == retries:
                 raise
             sleep(retry_wait(exc, attempt))

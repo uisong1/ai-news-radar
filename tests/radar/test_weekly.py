@@ -68,3 +68,17 @@ def test_budget_stops_new_analyses_but_still_writes_report(tmp_path):
     text = path.read_text(encoding="utf-8")
     assert "(분석 실패)" in text            # 예산을 넘어 영상 분석은 건너뜀
     assert len(calls) == 1 and "x" in text  # 요약 호출 1번만
+
+
+def test_daily_quota_stops_everything_and_keeps_report(tmp_path):
+    from radar.analyze import QuotaExhausted
+    calls = []
+
+    def fake_call(body, key):
+        calls.append(body)
+        raise QuotaExhausted("하루 한도")
+
+    path = weekly.run_weekly(date(2026, 12, 20), tmp_path, "yk", "gk", "m", NOW,
+                             fetch=_fake_fetch, call=fake_call, clock=lambda: 0, budget_s=60)
+    text = path.read_text(encoding="utf-8")
+    assert len(calls) == 1 and "하루 한도 초과" in text
