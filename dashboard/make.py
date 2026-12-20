@@ -108,6 +108,17 @@ def needed_steps(root: Path, day: str, selected_id: str | None, force: bool = Fa
     )
 
 
+def explain(root: Path, day: str, selected_id: str | None) -> str:
+    """needed_steps가 왜 그렇게 판단했는지 한 줄로(나중에 기록을 보고 원인을 찾게)."""
+    script, out_dir = _paths(root, day)
+    video = out_dir / VIDEO
+    sid = script_item_id(script.read_text(encoding="utf-8")) if script.is_file() else None
+
+    def when(p: Path) -> str:
+        return datetime.fromtimestamp(p.stat().st_mtime).strftime("%m-%d %H:%M:%S") if p.is_file() else "없음"
+    return f"대본 id {sid} / 선택 {selected_id} / 대본 {when(script)} / 영상 {when(video)}"
+
+
 def run_steps(root: Path, day: str, steps: list[str], runner=subprocess.run) -> bool:
     """steps를 차례로 실행. 하나라도 실패하면 멈추고 False. 이미 만드는 중이면 바로 False."""
     _, out_dir = _paths(root, day)

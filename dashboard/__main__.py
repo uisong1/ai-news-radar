@@ -53,6 +53,7 @@ def _prepare_latest(root: Path) -> None:
     queue_file = root / "vault" / "수집" / f"{day}.md"
     queue = vault.parse_queue(queue_file.read_text(encoding="utf-8"), day)
     steps = make.needed_steps(root, day, queue.selected_id)
+    print(f"{day} 판단: {make.explain(root, day, queue.selected_id)} → {', '.join(steps) or '할 일 없음'}")
     if make.start(root, day, steps):
         print(f"{day} 완성본 만들기 시작: {', '.join(steps)}")
 
