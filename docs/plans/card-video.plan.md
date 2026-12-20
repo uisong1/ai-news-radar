@@ -127,7 +127,7 @@ tests/test_timing.py test_subtitles.py test_ffmpeg_cmd.py test_package.py
 
 ### 완료 기준
 - [ ] 녹음·편집·캡션 시간이 12/18 기준선의 50% 이하, 3편 연속
-- [ ] 3편 모두 45~60초
+- [ ] 3편 모두 30~40초 (2026-12-20 변경, video-length.plan.md)
 - [ ] 게시 전 확인에서 고칠 게 없는 편이 3편 중 2편 이상(제안값)
 - [ ] 비용 월 1만 원 이하
 - [ ] pytest 통과

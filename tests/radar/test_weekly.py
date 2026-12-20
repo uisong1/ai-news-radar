@@ -53,3 +53,18 @@ def test_analysis_failure_is_marked_not_fatal(tmp_path):
                              fetch=_fake_fetch, call=boom)
     text = path.read_text(encoding="utf-8")
     assert "(분석 실패)" in text and "요약 실패" in text
+
+
+def test_budget_stops_new_analyses_but_still_writes_report(tmp_path):
+    calls = []
+
+    def fake_call(body, key):
+        calls.append(body)
+        return {"steps": [{"content": [{"type": "text", "text": "- 주제: x"}]}]}
+
+    ticks = iter([0, 10_000, 10_000, 10_000, 10_000])
+    path = weekly.run_weekly(date(2026, 12, 20), tmp_path, "yk", "gk", "m", NOW,
+                             fetch=_fake_fetch, call=fake_call, clock=lambda: next(ticks), budget_s=60)
+    text = path.read_text(encoding="utf-8")
+    assert "(분석 실패)" in text            # 예산을 넘어 영상 분석은 건너뜀
+    assert len(calls) == 1 and "x" in text  # 요약 호출 1번만

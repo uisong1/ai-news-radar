@@ -1,6 +1,6 @@
 # 영상 길이 plan: 목표 45~60초 vs 실제 대본 길이
 
-> **상태: 초안, 사용자 결정 대기 (2026-12-19 04시 KST 작성).** 결정 전에는 대본 규칙을 바꾸지 않는다.
+> **상태: 결정됨 (2026-12-20 15:49 KST, 사용자 카드 "30~40초로 줄이기") → (b) 구현 완료.** L1·L2·L3 ✅, L4(맥에서 실제 음성 1편)는 남음.
 
 - 관련: [spoken-script.plan.md](spoken-script.plan.md)(내레이션 구어체), [card-video.plan.md](card-video.plan.md) P6 완료 기준 "3편 모두 45~60초", `radar/prompts/script.md`
 

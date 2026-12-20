@@ -4,6 +4,7 @@ YouTube 검색(최근 7일, 조회수순) → 20분 이하 상위 → 영상마�
 → vault/주간분석/YYYY-MM-DD.md
 """
 import sys
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -86,25 +87,36 @@ def render_report(day: date, summary: str, sections: str, count: int, model: str
 
 
 def run_weekly(day: date, vault: Path, yt_key: str, gem_key: str, model: str, now: datetime,
-               fetch=get_json, call=call_gemini) -> Path | None:
+               fetch=get_json, call=call_gemini, clock=time.monotonic,
+               budget_s: float = settings.WEEKLY_BUDGET_S) -> Path | None:
+    """영상마다 분석하고 그때마다 보고서를 저장한다(중간에 끊겨도 앞부분은 남게).
+    시간 예산을 넘으면 남은 영상은 건너뛰고 요약으로 넘어간다."""
     groups = collect_groups(yt_key, now, fetch)
     items = [i for g in groups.values() for i in g]
     if not items:
         print("[오류] 주간 분석할 영상을 찾지 못했습니다.", file=sys.stderr)
         return None
-    notes = {}
+    path = vault / "주간분석" / f"{day.isoformat()}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def save(summary: str) -> None:
+        path.write_text(render_report(day, summary, render_sections(groups, notes), len(items), model),
+                        encoding="utf-8")
+
+    started, notes = clock(), {}
     for it in items:
+        if clock() - started > budget_s:
+            print(f"[경고] 시간 예산 {budget_s / 60:.0f}분을 넘어 남은 영상은 건너뜀", file=sys.stderr)
+            break
         try:
             notes[it.item_id] = analyze_video(it, gem_key, model, call)
         except Exception as exc:
             print(f"[경고] {it.item_id} 분석 실패: {exc}", file=sys.stderr)
-    sections = render_sections(groups, notes)
+        save("(요약 전: 분석 중)")
     try:
-        summary = summarize(sections, gem_key, model, call)
+        summary = summarize(render_sections(groups, notes), gem_key, model, call)
     except Exception as exc:
         print(f"[경고] 요약 실패: {exc}", file=sys.stderr)
         summary = "(요약 실패: 아래 영상별 분석을 보세요)"
-    path = vault / "주간분석" / f"{day.isoformat()}.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_report(day, summary, sections, len(items), model), encoding="utf-8")
+    save(summary)
     return path
