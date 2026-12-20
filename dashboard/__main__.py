@@ -6,6 +6,7 @@ import argparse
 import logging
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -38,6 +39,9 @@ def main() -> None:
     parser.add_argument("--no-make", action="store_true",
                         help="열 때 git pull·완성본 자동 만들기를 하지 않음")
     args = parser.parse_args()
+    # nohup·파일로 돌릴 때도 로그가 바로 보이게(기본은 버퍼에 쌓임)
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
 
     if args.sample:
         # 예시 데이터는 임시 폴더에 복사해서 연다(레포 파일이 바뀌지 않게).
