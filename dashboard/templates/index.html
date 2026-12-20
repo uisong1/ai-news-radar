@@ -137,9 +137,10 @@
   var step = document.getElementById("making-step");
   var timer = setInterval(function () {
     fetch(box.dataset.statusUrl, {cache: "no-store"})
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (s) {
-        if (!s.making) { clearInterval(timer); location.reload(); return; }
+        if (!s || typeof s.making !== "boolean") return;  // 응답이 이상하면 새로고침하지 않음
+        if (s.making === false) { clearInterval(timer); location.reload(); return; }
         step.textContent = s.step;
       })
       .catch(function () {});
