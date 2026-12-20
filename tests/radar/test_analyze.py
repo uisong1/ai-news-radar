@@ -132,3 +132,38 @@ def test_call_gemini_spaces_out_calls(monkeypatch):
     monkeypatch.setattr(analyze.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(b"{}"))
     analyze.call_gemini({}, "k", sleep=waits.append, clock=lambda: 101.0)
     assert waits == [analyze.MIN_GAP_SECONDS - 1.0]
+
+
+def test_call_gemini_stops_at_once_on_daily_quota(monkeypatch):
+    import io
+    import urllib.error
+    import pytest
+    from radar import analyze
+    calls = []
+    body = b'{"error":{"code":429,"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}'
+
+    def fake_urlopen(req, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 429, "quota", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(analyze.QuotaExhausted):
+        analyze.call_gemini({}, "k", sleep=lambda s: None)
+    assert len(calls) == 1
+
+
+def test_minute_quota_429_still_retries(monkeypatch):
+    import io
+    import urllib.error
+    from radar import analyze
+    calls = []
+    body = b'{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]}]}}'
+
+    def fake_urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) < 2:
+            raise urllib.error.HTTPError(req.full_url, 429, "quota", {}, io.BytesIO(body))
+        return io.BytesIO(b'{"ok": 1}')
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    assert analyze.call_gemini({}, "k", sleep=lambda s: None) == {"ok": 1}
