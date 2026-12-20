@@ -106,3 +106,18 @@ def test_read_status(tmp_path):
     assert make.read_status(out) == {"making": False, "step": "", "log": ""}
     (out / make.LOCK).write_text("2/3 카드\n", encoding="utf-8")
     assert make.read_status(out)["step"] == "2/3 카드"
+
+
+def test_run_steps_timeout_keeps_partial_output(tmp_path):
+    import subprocess
+
+    def run(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, 1200, output=b"[analyze] gemini 429, 60s wait\n", stderr=None)
+
+    assert not make.run_steps(tmp_path, "2026-12-18", ["script"], runner=run)
+    log_text = (tmp_path / "out" / "2026-12-18" / "make_log.txt").read_text(encoding="utf-8")
+    assert "timed out" in log_text and "gemini 429" in log_text
+
+
+def test_app_script_step_tries_only_the_chosen_item(tmp_path):
+    assert make.step_command("script", tmp_path, "2026-12-20")[-1] == "--only-selected"

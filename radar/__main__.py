@@ -152,7 +152,8 @@ def run_produce(args, make=make_script, analyze_fn=analyze_one) -> int:
     text = note.read_text(encoding="utf-8")
     model = _env("GEMINI_MODEL") or settings.GEMINI_MODEL
     rows = {r.get("id"): r for r in parse_rows(text)}
-    for item_id in candidate_ids(text, settings.PRODUCE_MAX_TRIES):
+    tries = 1 if getattr(args, "only_selected", False) else settings.PRODUCE_MAX_TRIES
+    for item_id in candidate_ids(text, tries):
         print(f"후보 {item_id} 시도")
         if not analyze_fn(vault, day, rows[item_id], key, model):
             continue
@@ -166,7 +167,7 @@ def run_produce(args, make=make_script, analyze_fn=analyze_one) -> int:
         note.write_text(with_selection(note.read_text(encoding="utf-8"), item_id), encoding="utf-8")
         print(f"저장: {path} (선택: {item_id})")
         return 0
-    print(f"[중단] 후보 {settings.PRODUCE_MAX_TRIES}개 모두 대본을 만들지 못했습니다.", file=sys.stderr)
+    print(f"[중단] 후보 {tries}개 모두 대본을 만들지 못했습니다.", file=sys.stderr)
     return 1
 
 
@@ -220,6 +221,8 @@ def main(argv=None) -> int:
     pr = sub.add_parser("produce", help="분석 → 사실 확인 → 대본, 실패하면 다음 순위로 (최대 3개)")
     pr.add_argument("--root", default=".")
     pr.add_argument("--date", default=None)
+    pr.add_argument("--only-selected", action="store_true",
+                    help="고른 글 하나만 시도(앱에서 사람이 고른 경우). 다음 순위로 넘어가지 않음")
     wk = sub.add_parser("weekly", help="주간 레퍼런스 20개 분석 → vault/주간분석/")
     wk.add_argument("--vault", default="vault")
     args = ap.parse_args(argv)

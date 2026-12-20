@@ -144,6 +144,18 @@ def test_produce_gives_up_after_max_tries(tmp_path, monkeypatch):
     assert rc == 1 and len(calls) == 3
 
 
+def test_produce_only_selected_tries_just_the_chosen_item(tmp_path, monkeypatch):
+    day = date(2026, 12, 21)
+    note = _note(tmp_path, day)
+    before = parse_front(note.read_text(encoding="utf-8")).get("selected")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    tried = []
+    args = SimpleNamespace(root=str(tmp_path), date=day.isoformat(), only_selected=True)
+    rc = cli.run_produce(args, make=lambda d, r, k, m, item_id=None: tried.append(item_id), analyze_fn=lambda *a: True)
+    assert rc == 1 and tried == ["yt-b"]
+    assert parse_front(note.read_text(encoding="utf-8")).get("selected") == before
+
+
 def test_classify_drops_unclassified_tail_once_classification_worked(monkeypatch):
     from radar import settings
     monkeypatch.setattr(settings, "CLASSIFY_POOL", 1)
