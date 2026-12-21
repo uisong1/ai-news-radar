@@ -96,6 +96,12 @@ def retry_wait(exc: urllib.error.HTTPError, attempt: int) -> float:
         return BACKOFF_SECONDS[min(attempt, len(BACKOFF_SECONDS) - 1)]
 
 
+def call_timeout(body: dict) -> float:
+    """영상이 들어간 호출은 오래 걸리니 더 기다린다."""
+    has_video = any(isinstance(p, dict) and p.get("type") == "video" for p in body.get("input", []) or [])
+    return settings.VIDEO_ANALYSIS_TIMEOUT if has_video else settings.ANALYSIS_TIMEOUT
+
+
 def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep=time.sleep, clock=time.monotonic) -> dict:
     """일시 오류(429·500·503)는 기다렸다 다시 시도. 호출 사이엔 최소 간격을 둔다."""
     for attempt in range(retries + 1):
@@ -109,7 +115,7 @@ def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep
                      "User-Agent": settings.USER_AGENT},
         )
         try:
-            with urllib.request.urlopen(req, timeout=settings.ANALYSIS_TIMEOUT) as resp:
+            with urllib.request.urlopen(req, timeout=call_timeout(body)) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as exc:
             if exc.code == 429 and daily_quota_hit(exc.code, _error_body(exc)):

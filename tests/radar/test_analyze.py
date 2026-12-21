@@ -188,3 +188,11 @@ def test_text_post_analysis_reads_the_article_and_youtube_does_not():
 def test_article_fetch_failure_does_not_stop_analysis():
     row = {**ROW, "플랫폼": "HN", "링크": "https://example.com/post"}
     assert analyze.article_text(row, fetch=lambda url: (_ for _ in ()).throw(OSError("blocked"))) == ""
+
+
+def test_video_calls_wait_longer():
+    from radar import settings
+    video = analyze.request_body("P", "C", "m", "https://www.youtube.com/watch?v=v1")
+    text = analyze.request_body("P", "C", "m", None)
+    assert analyze.call_timeout(video) == settings.VIDEO_ANALYSIS_TIMEOUT > analyze.call_timeout(text)
+    assert analyze.call_timeout({}) == settings.ANALYSIS_TIMEOUT
