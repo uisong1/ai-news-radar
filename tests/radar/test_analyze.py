@@ -167,3 +167,24 @@ def test_minute_quota_429_still_retries(monkeypatch):
 
     monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
     assert analyze.call_gemini({}, "k", sleep=lambda s: None) == {"ok": 1}
+
+
+def test_text_post_analysis_reads_the_article_and_youtube_does_not():
+    seen = []
+
+    def fake_call(body, key):
+        seen.append(body["input"][0]["text"])
+        return {"steps": [{"content": [{"type": "text", "text": "ok"}]}]}
+
+    hn = {**ROW, "플랫폼": "HN", "링크": "https://example.com/post"}
+    analyze.analyze_row(hn, "k", "m", [], call=fake_call, fetch=lambda url: "We are expanding safeguards.")
+    assert "We are expanding safeguards." in seen[0] and "평서문" in seen[0]
+
+    yt = {**ROW, "플랫폼": "YouTube"}
+    analyze.analyze_row(yt, "k", "m", [], call=fake_call, fetch=lambda url: 1 / 0)
+    assert "원문 본문" not in seen[1]
+
+
+def test_article_fetch_failure_does_not_stop_analysis():
+    row = {**ROW, "플랫폼": "HN", "링크": "https://example.com/post"}
+    assert analyze.article_text(row, fetch=lambda url: (_ for _ in ()).throw(OSError("blocked"))) == ""
