@@ -5,6 +5,8 @@
 import html
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,11 +66,23 @@ def quote_in_page(quote: str, text: str) -> bool:
     return len(q) >= MIN_QUOTE_CHARS and q in _norm(text)
 
 
-def fetch_page(url: str) -> str:
+FETCH_RETRY_STATUSES = (500, 502, 503, 504)
+FETCH_RETRY_WAIT = 5
+
+
+def fetch_page(url: str, sleep=time.sleep) -> str:
+    """공식 페이지 본문. 서버가 잠깐 503 등을 주면 한 번 더 시도한다."""
     req = urllib.request.Request(url, headers={"User-Agent": settings.USER_AGENT})
-    with urllib.request.urlopen(req, timeout=settings.HTTP_TIMEOUT) as resp:
-        raw = resp.read(settings.VERIFY_MAX_BYTES).decode("utf-8", "replace")
-    return page_text(raw)[: settings.VERIFY_MAX_CHARS]
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=settings.HTTP_TIMEOUT) as resp:
+                raw = resp.read(settings.VERIFY_MAX_BYTES).decode("utf-8", "replace")
+            return page_text(raw)[: settings.VERIFY_MAX_CHARS]
+        except urllib.error.HTTPError as exc:
+            if exc.code not in FETCH_RETRY_STATUSES or attempt == 1:
+                raise
+            sleep(FETCH_RETRY_WAIT)
+    raise RuntimeError("unreachable")
 
 
 def check_claim(claim: Claim, ask, fetch=fetch_page) -> Fact | None:
