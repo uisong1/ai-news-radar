@@ -15,3 +15,87 @@ def test_fetch_page_retries_once_on_503(monkeypatch):
     monkeypatch.setattr(verify.urllib.request, "urlopen", fake_urlopen)
     assert "Gemini Helium is here" in verify.fetch_page("https://x", sleep=lambda s: None)
     assert len(calls) == 2
+
+
+def _blocked_fetch(code=403):
+    import urllib.error
+
+    def fetch(url):
+        raise urllib.error.HTTPError(url, code, "blocked", {}, None)
+    return fetch
+
+
+def _no_ask(system, user):
+    raise AssertionError("직접 대조 모델은 부르지 않아야 함")
+
+
+def test_gemini_fallback_accepts_same_site_source():
+    from radar import verify
+    claim = verify.Claim("GPT-Live 1.2 출시", ("https://openai.com/index/",))
+    seen = []
+
+    def ask_web(system, user):
+        seen.append(user)
+        return {"supported": True, "quote": "Today we are releasing GPT-Live 1.2",
+                "source_url": "https://openai.com/index/gpt-live-1-2/", "korea": ""}
+
+    fact = verify.check_claim(claim, _no_ask, _blocked_fetch(), ask_web)
+    assert fact is not None and fact.via == verify.VIA_GEMINI
+    assert fact.url == "https://openai.com/index/gpt-live-1-2/"
+    assert "https://openai.com/index/" in seen[0]
+
+
+def test_gemini_fallback_rejects_other_domain_and_unsupported():
+    from radar import verify
+    claim = verify.Claim("주장", ("https://openai.com/index/",))
+    other = lambda s, u: {"supported": True, "quote": "Today we are releasing it", "source_url": "https://theverge.com/a"}
+    lookalike = lambda s, u: {"supported": True, "quote": "Today we are releasing it", "source_url": "https://openai.com.evil.io/a"}
+    no = lambda s, u: {"supported": False, "quote": "", "source_url": "https://openai.com/a"}
+    short = lambda s, u: {"supported": True, "quote": "yes", "source_url": "https://openai.com/a"}
+    for ask_web in (other, lookalike, no, short):
+        assert verify.check_claim(claim, _no_ask, _blocked_fetch(), ask_web) is None
+
+
+def test_gemini_fallback_only_when_blocked_not_404_or_missing():
+    from radar import verify
+    claim = verify.Claim("주장", ("https://openai.com/a",))
+    called = []
+    ask_web = lambda s, u: called.append(1) or {}
+    assert verify.check_claim(claim, _no_ask, _blocked_fetch(404), ask_web) is None
+    assert verify.check_claim(claim, _no_ask, _blocked_fetch(403), None) is None
+    assert called == []
+
+
+def test_fetch_blocked_kinds():
+    import socket
+    import urllib.error
+    from radar import verify
+    assert verify.fetch_blocked(urllib.error.HTTPError("u", 429, "", {}, None))
+    assert verify.fetch_blocked(socket.timeout("The read operation timed out"))
+    assert verify.fetch_blocked(urllib.error.URLError("timed out"))
+    assert not verify.fetch_blocked(urllib.error.HTTPError("u", 404, "", {}, None))
+    assert not verify.fetch_blocked(ValueError("x"))
+
+
+def test_site_of():
+    from radar import verify
+    assert verify.site_of("https://blog.google/x") == "blog.google"
+    assert verify.site_of("https://www.openai.com/a") == "openai.com"
+    assert verify.site_of("not a url") == ""
+
+
+def test_ask_json_adds_tools_only_when_asked():
+    from radar import llm
+    bodies = []
+    call = lambda body, key: bodies.append(body) or {"outputs": [{"text": '{"a": 1}'}]}
+    llm.ask_json("s", "u", "k", "m", call=call)
+    llm.ask_json("s", "u", "k", "m", call=call, tools=llm.WEB_TOOLS)
+    assert "tools" not in bodies[0]
+    assert bodies[1]["tools"] == [{"type": "url_context"}, {"type": "google_search"}]
+
+
+def test_checked_line_counts_by_method():
+    from radar import script, verify
+    facts = [verify.Fact("a", "u", "q", ""), verify.Fact("b", "u", "q", ""),
+             verify.Fact("c", "u", "q", "", via=verify.VIA_GEMINI)]
+    assert script.checked_line(facts) == "직접 대조 2, Gemini 확인 1"

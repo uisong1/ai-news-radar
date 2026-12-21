@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from radar import settings
-from radar.verify import Fact
+from radar.verify import VIA_DIRECT, Fact
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "script.md"
 CARD_COUNT = 6
@@ -30,7 +30,7 @@ class Script:
 def build_user_text(row: dict, analysis_md: str, facts: list[Fact], human_line: str, avoid: list[str]) -> str:
     lines = [f"주제: {row.get('제목', '')} ({row.get('링크', '')})", "", "확인된 사실:"]
     lines += [f"- {f.claim} (근거: \"{f.quote}\" — {f.url})" + (f" / 한국: {f.korea}" if f.korea else "")
-              for f in facts]
+              + (f" [{f.via}]" if f.via != VIA_DIRECT else "") for f in facts]
     lines += ["", f"사람 한 줄: {human_line.strip() or '(없음)'}",
               f"피할 구조: {', '.join(avoid) or '(없음)'}", "", "참고 분석(구조만 참고):", analysis_md.strip()]
     return "\n".join(lines)
@@ -61,7 +61,7 @@ def render_script(day: date, row: dict, script: Script, facts: list[Fact], scree
                   human_line: str) -> str:
     basis = BASIS_HUMAN if human_line.strip() else BASIS_DEMO
     front = ["---", f"date: {day.isoformat()}", f"id: {row.get('id', '')}", f"structure: {script.structure}",
-             f'title: "{script.title.replace(chr(34), chr(39))}"', f"basis: {basis}", "---"]
+             f'title: "{script.title.replace(chr(34), chr(39))}"', f"basis: {basis}", f"checked: {checked_line(facts)}", "---"]
     blocks = []
     for i, (card, said) in enumerate(zip(script.cards, script.narration), 1):
         lines = [f"## 카드 {i}", card]
@@ -71,6 +71,14 @@ def render_script(day: date, row: dict, script: Script, facts: list[Fact], scree
         blocks.append("\n".join(lines))
     sources = "\n".join(f"출처: {u}" for u in dict.fromkeys(f.url for f in facts))
     return "\n".join(front) + "\n\n" + "\n\n---\n\n".join(blocks) + "\n\n---\n\n" + sources + "\n"
+
+
+def checked_line(facts: list[Fact]) -> str:
+    """사실을 어떻게 확인했는지 한 줄(예: "직접 대조 2, Gemini 확인 1")."""
+    counts = {}
+    for f in facts:
+        counts[f.via] = counts.get(f.via, 0) + 1
+    return ", ".join(f"{via} {n}" for via, n in counts.items())
 
 
 def recent_structures(scripts_dir: Path, today: date, n: int) -> list[str]:
