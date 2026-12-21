@@ -4,6 +4,7 @@ YouTube는 URL을 영상 그대로 넘기고, 그 밖의 글은 제목·링크·
 API: Gemini Interactions (POST /v1beta/interactions, 헤더 x-goog-api-key).
 """
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -16,8 +17,11 @@ INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interaction
 PROMPT_PATH = Path(__file__).parent / "prompts" / "analysis.md"
 
 
-def build_context(row: dict[str, str], comments: list[str]) -> str:
-    """수집 노트의 한 줄(머리글 → 값)과 상위 댓글로 분석 입력을 만든다."""
+ARTICLE_MAX_CHARS = 8_000  # 글 본문은 앞부분만(분석 입력이 너무 길어지지 않게)
+
+
+def build_context(row: dict[str, str], comments: list[str], article: str = "") -> str:
+    """수집 노트의 한 줄(머리글 → 값)과 상위 댓글(+글이면 원문 본문)로 분석 입력을 만든다."""
     lines = [
         "분석할 콘텐츠",
         f"- 플랫폼: {row.get('플랫폼', '')}",
@@ -31,6 +35,10 @@ def build_context(row: dict[str, str], comments: list[str]) -> str:
         lines += [f"  - {c}" for c in comments[: settings.ANALYSIS_MAX_COMMENTS]]
     if row.get("플랫폼") != "YouTube":
         lines.append("- 영상이 없는 글이다. 장면표는 '해당 없음'으로 두고 나머지를 글 기준으로 쓴다.")
+    if article:
+        lines.append("- 원문 본문(앞부분). '확인할 사실'은 이 본문에 실제로 나오는 내용만, "
+                     "'~여부' 같은 질문이 아니라 평서문으로 쓰고 이 링크를 붙인다:")
+        lines.append(article[:ARTICLE_MAX_CHARS])
     return "\n".join(lines)
 
 
@@ -134,9 +142,23 @@ def analysis_path(vault: Path, day: date, item_id: str) -> Path:
     return vault / "분석" / f"{day.isoformat()}-{item_id}.md"
 
 
-def analyze_row(row: dict[str, str], key: str, model: str, comments: list[str], call=None) -> str:
+def article_text(row: dict[str, str], fetch=None) -> str:
+    """영상이 아닌 글이면 원문 페이지 본문. 못 읽으면 빈 문자열(분석은 계속)."""
+    link = row.get("링크", "")
+    if row.get("플랫폼") == "YouTube" or not link.startswith(("http://", "https://")):
+        return ""
+    if fetch is None:
+        from radar.verify import fetch_page as fetch
+    try:
+        return fetch(link)
+    except Exception as exc:
+        print(f"[경고] 원문을 못 읽음 {link}: {exc}", file=sys.stderr)
+        return ""
+
+
+def analyze_row(row: dict[str, str], key: str, model: str, comments: list[str], call=None, fetch=None) -> str:
     call = call or call_gemini
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
     video = row.get("링크") if row.get("플랫폼") == "YouTube" else None
-    body = request_body(prompt, build_context(row, comments), model, video)
+    body = request_body(prompt, build_context(row, comments, article_text(row, fetch)), model, video)
     return extract_text(call(body, key))
