@@ -6,7 +6,7 @@ from pathlib import Path
 from radar import settings
 from radar.analyze import analysis_path
 from radar.capture import capture
-from radar.llm import ask_json
+from radar.llm import WEB_TOOLS, ask_json
 from radar.script import PROMPT_PATH, build_user_text, parse_script, recent_structures, render_script
 from radar.vault import note_path, parse_rows, selected_row
 from radar.verify import Claim, fetch_page, parse_claims, verify_claims
@@ -22,8 +22,10 @@ def claims_for(row: dict, analysis_md: str) -> list[Claim]:
 
 
 def make_script(day: date, root: Path, key: str, model: str, ask=None, fetch=fetch_page, cap=capture,
-                item_id: str | None = None) -> Path | None:
-    ask = ask or (lambda system, user: ask_json(system, user, key, model))
+                item_id: str | None = None, ask_web=None) -> Path | None:
+    if ask is None:
+        ask = lambda system, user: ask_json(system, user, key, model)  # noqa: E731
+        ask_web = ask_web or (lambda system, user: ask_json(system, user, key, model, tools=WEB_TOOLS))
     vault, out_dir, scripts_dir = root / "vault", root / "out" / day.isoformat(), root / "scripts"
     note = note_path(vault, day)
     text = note.read_text(encoding="utf-8") if note.exists() else ""
@@ -39,7 +41,7 @@ def make_script(day: date, root: Path, key: str, model: str, ask=None, fetch=fet
         print(f"[오류] 분석이 아직 없습니다: {analysis_file} (python -m radar analyze 먼저)", file=sys.stderr)
         return None
     analysis_md = analysis_file.read_text(encoding="utf-8")
-    facts = verify_claims(claims_for(row, analysis_md), ask, fetch)
+    facts = verify_claims(claims_for(row, analysis_md), ask, fetch, ask_web)
     if len(facts) < settings.MIN_FACTS_FOR_SCRIPT:
         print(f"[중단] 확인된 사실 {len(facts)}개 < {settings.MIN_FACTS_FOR_SCRIPT}개. 대본을 만들지 않습니다.", file=sys.stderr)
         return None

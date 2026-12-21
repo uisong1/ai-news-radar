@@ -22,7 +22,12 @@ def parse_json_reply(text: str) -> dict:
     return data
 
 
-def ask_json(system: str, user: str, key: str, model: str, call=None) -> dict:
+WEB_TOOLS = ({"type": "url_context"}, {"type": "google_search"})
+
+
+def ask_json(system: str, user: str, key: str, model: str, call=None, tools=()) -> dict:
     call = call or analyze.call_gemini
     body = {"model": model, "system_instruction": system, "input": [{"type": "text", "text": user}]}
+    if tools:
+        body["tools"] = [dict(t) for t in tools]
     return parse_json_reply(analyze.extract_text(call(body, key)))
