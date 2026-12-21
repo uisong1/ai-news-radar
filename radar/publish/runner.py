@@ -22,9 +22,19 @@ _OK_RE = re.compile(r"^- (\S+): ✓", re.MULTILINE)
 Uploader = Callable[[Post], str]
 
 
-def already_published(log_text: str) -> set[str]:
-    """실제 게시에 성공한 플랫폼(시험 기록 줄은 ✓가 없어서 안 잡힌다)."""
-    return {p for p in _OK_RE.findall(log_text) if p in PLATFORMS}
+_ITEM_RE = re.compile(r"^- 소재: (\S+)", re.MULTILINE)
+
+
+def already_published(log_text: str, item_id: str | None = None) -> set[str]:
+    """실제 게시에 성공한 플랫폼(시험 기록 줄은 ✓가 없어서 안 잡힌다).
+    item_id를 주면 그 소재로 올린 기록만 센다(소재를 바꾼 뒤엔 다시 올릴 수 있게)."""
+    done: set[str] = set()
+    for section in re.split(r"^## ", log_text, flags=re.MULTILINE):
+        found = _ITEM_RE.search(section)
+        if item_id is not None and found and found.group(1) != item_id:
+            continue
+        done |= {p for p in _OK_RE.findall(section) if p in PLATFORMS}
+    return done
 
 
 def log_entry(results: list[PublishResult], skipped: list[str], item_id: str | None,
@@ -53,7 +63,7 @@ def run(out_dir: Path, posts: dict[str, Post], item_id: str | None,
     uploaders = uploaders or default_uploaders()
     log_path = out_dir / LOG_NAME
     old = log_path.read_text(encoding="utf-8") if log_path.is_file() else ""
-    done = already_published(old)
+    done = already_published(old, item_id)
     results, skipped = [], []
     for platform in [p for p in PLATFORMS if p in posts]:
         if platform in done:

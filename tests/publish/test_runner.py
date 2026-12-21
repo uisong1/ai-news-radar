@@ -39,3 +39,12 @@ def test_unexpected_exception_is_recorded(tmp_path, make_post):
         raise OSError("연결 끊김")
     results = runner.run(tmp_path, {"YouTube": make_post()}, None, {"YouTube": boom})
     assert not results[0].ok and "연결 끊김" in results[0].error
+
+
+def test_already_published_counts_only_the_same_topic():
+    log = ("## 2026-12-21 03:14 게시\n\n- 소재: hn-rattle\n- YouTube: ✓ private https://y/1\n\n"
+           "## 2026-12-21 17:30 게시\n\n- 소재: hn-helium\n- X: ✓ public https://x/1\n\n")
+    assert runner.already_published(log, "hn-rattle") == {"YouTube"}
+    assert runner.already_published(log, "hn-helium") == {"X"}
+    assert runner.already_published(log, "hn-other") == set()
+    assert runner.already_published(log) == {"YouTube", "X"}
