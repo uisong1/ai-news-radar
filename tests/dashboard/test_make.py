@@ -128,3 +128,17 @@ def test_explain_shows_ids_and_times(tmp_path):
     (tmp_path / "scripts" / "2026-12-20.md").write_text("---\nid: hn-1\n---\n", encoding="utf-8")
     text = make.explain(tmp_path, "2026-12-20", "hn-2")
     assert "대본 id hn-1" in text and "선택 hn-2" in text and "영상 없음" in text
+
+
+def test_log_is_replaced_when_making_starts(tmp_path):
+    out = tmp_path / "out" / "2026-12-18"
+    out.mkdir(parents=True)
+    (out / "make_log.txt").write_text("# 옛 실패 기록\n", encoding="utf-8")
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append((out / "make_log.txt").read_text(encoding="utf-8"))
+        return type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+    make.run_steps(tmp_path, "2026-12-18", ["cards"], runner=run)
+    assert "옛 실패 기록" not in seen[0] and "시작: 카드" in seen[0]

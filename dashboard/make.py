@@ -129,6 +129,8 @@ def run_steps(root: Path, day: str, steps: list[str], runner=subprocess.run) -> 
             return False
         lock.write_text("준비\n", encoding="utf-8")
     lines = [f"# {datetime.now():%Y-%m-%d %H:%M} 시작: {' → '.join(STEP_LABELS[s] for s in steps)}"]
+    log_file = out_dir / LOG
+    log_file.write_text("\n".join(lines) + "\n", encoding="utf-8")  # 만드는 동안 옛 기록이 보이지 않게
     ok = True
     try:
         for i, step in enumerate(steps, 1):
@@ -143,6 +145,7 @@ def run_steps(root: Path, day: str, steps: list[str], runner=subprocess.run) -> 
             except OSError as exc:
                 code, tail = -1, str(exc)
             lines.append(f"- {STEP_LABELS[step]}: {'성공' if code == 0 else f'실패({code})'}")
+            log_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
             if code == 0 and step == "script":
                 _retire_captions(out_dir)
             if code != 0:
