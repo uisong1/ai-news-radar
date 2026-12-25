@@ -108,36 +108,95 @@ def site_of(url: str) -> str:
     return ".".join(parts[-2:]) if len(parts) >= 2 else ""
 
 
-def check_with_gemini(claim: Claim, url: str, ask_web) -> Fact | None:
-    """직접 못 읽은 공식 페이지를 Gemini(URL 읽기·검색)가 대신 읽고 확인. 근거가 같은 도메인일 때만 인정."""
+def is_listing_url(url: str) -> bool:
+    """회사 첫 화면·목록처럼 개별 글이 아닌 주소(https://openai.com, /index/, /docs). 직접 대조로는 근거가 안 나온다."""
+    path = urllib.parse.urlsplit(url or "").path.strip("/")
+    return "/" not in path and len(path) <= settings.LISTING_PATH_MAX_CHARS
+
+
+def official_ok(source: str, url: str | None) -> bool:
+    """근거 주소 검사: 주장에 주소가 있으면 같은 도메인, 없으면 공식 사이트 목록 안."""
+    if not source.startswith(("https://", "http://")) or not site_of(source):
+        return False
+    return site_of(source) == site_of(url) if url else site_of(source) in settings.OFFICIAL_SITES
+
+
+def check_with_gemini(claim: Claim, url: str | None, ask_web) -> Fact | None:
+    """직접 못 읽은(또는 주소가 없는) 주장을 Gemini(URL 읽기·검색)가 공식 사이트에서 확인.
+    호출 자체가 실패하면 예외를 그대로 올린다(같은 주소로 다시 부르지 않게)."""
     prompt = WEB_PROMPT_PATH.read_text(encoding="utf-8")
-    try:
-        reply = ask_web(prompt, f"주장: {claim.text}\n공식 페이지: {url}")
-    except Exception as exc:
-        print(f"[경고] Gemini 확인 실패 {url}: {exc}", file=sys.stderr)
-        return None
+    where = f"공식 페이지: {url}" if url else "공식 페이지: (모름. 해당 회사 공식 사이트를 검색)"
+    reply = ask_web(prompt, f"주장: {claim.text}\n{where}")
     quote = " ".join(str(reply.get("quote") or "").split())
     source = str(reply.get("source_url") or "").strip()
     if reply.get("supported") is not True or len(quote) < MIN_QUOTE_CHARS:
+        print(f"  Gemini도 근거를 못 찾음 ({url or '주소 없음'})", file=sys.stderr)
         return None
-    if not source.startswith(("https://", "http://")) or not site_of(source) or site_of(source) != site_of(url):
-        print(f"[경고] Gemini 근거가 공식 도메인이 아님: {source or '(없음)'} ≠ {site_of(url)}", file=sys.stderr)
+    if not official_ok(source, url):
+        print(f"[경고] Gemini 근거가 공식 사이트가 아님: {source or '(없음)'}", file=sys.stderr)
         return None
-    return Fact(claim=claim.text, url=source, quote=quote, korea=str(reply.get("korea") or ""), via=VIA_GEMINI)
+    fact_text = " ".join(str(reply.get("fact") or "").split()) or claim.text
+    return Fact(claim=fact_text, url=source, quote=quote, korea=str(reply.get("korea") or ""), via=VIA_GEMINI)
+
+
+class PageCache:
+    """한 번 실행하는 동안 같은 주소를 다시 받지 않는다(실패도 기억). 주장 8개가 같은 페이지를 가리키는 일이 흔함."""
+
+    def __init__(self, fetch):
+        self._fetch, self._seen = fetch, {}
+
+    def __call__(self, url: str) -> str:
+        if url not in self._seen:
+            try:
+                self._seen[url] = (self._fetch(url), None)
+            except Exception as exc:
+                self._seen[url] = (None, exc)
+        text, exc = self._seen[url]
+        if exc is not None:
+            raise exc
+        return text
+
+
+class WebBudget:
+    """Gemini 대신 읽기 호출 수 제한. 호출이 실패한(시간 초과 등) 주소는 다시 부르지 않는다."""
+
+    def __init__(self, ask_web, limit: int):
+        self.ask_web, self.left, self.dead = ask_web, limit, set()
+
+    def check(self, claim: Claim, url: str | None) -> Fact | None:
+        if self.ask_web is None or self.left <= 0 or (url and url in self.dead):
+            return None
+        self.left -= 1
+        try:
+            return check_with_gemini(claim, url, self.ask_web)
+        except Exception as exc:
+            if url:
+                self.dead.add(url)
+            print(f"[경고] Gemini 확인 실패 {url}: {exc}", file=sys.stderr)
+            return None
 
 
 def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | None:
     """주장의 링크를 차례로 열어, 인용구가 본문에 그대로 있는 첫 근거를 돌려준다.
-    직접 받기가 막힌 링크가 있었고 아무 근거도 못 찾았으면, 그 링크 하나만 Gemini에 맡긴다."""
+    직접 못 읽은 링크(막힘·시간 초과·본문이 거의 빈 JS 페이지)가 있었고 근거를 못 찾았으면, 그 링크 하나만 Gemini에 맡긴다."""
+    web = ask_web if isinstance(ask_web, WebBudget) else WebBudget(ask_web, 1)
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
-    blocked = None
+    unreadable = None
     for url in claim.urls[: settings.VERIFY_MAX_URLS]:
+        if is_listing_url(url):
+            print(f"  개별 글이 아닌 주소(첫 화면·목록): {url}", file=sys.stderr)
+            unreadable = unreadable or url
+            continue
         try:
             text = fetch(url)
         except Exception as exc:
             print(f"[경고] 확인 실패 {url}: {exc}", file=sys.stderr)
-            if blocked is None and fetch_blocked(exc):
-                blocked = url
+            if unreadable is None and fetch_blocked(exc):
+                unreadable = url
+            continue
+        if len(text) < settings.VERIFY_MIN_PAGE_CHARS:
+            print(f"  본문이 거의 없음({len(text)}자, 화면을 스크립트로 그리는 페이지일 수 있음): {url}", file=sys.stderr)
+            unreadable = unreadable or url
             continue
         try:
             reply = ask(prompt, f"주장: {claim.text}\n\n페이지 본문:\n{text}")
@@ -147,11 +206,24 @@ def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | Non
         quote = str(reply.get("quote") or "")
         if reply.get("supported") is True and quote_in_page(quote, text):
             return Fact(claim=claim.text, url=url, quote=quote, korea=str(reply.get("korea") or ""))
-    if blocked and ask_web is not None:
-        return check_with_gemini(claim, blocked, ask_web)
+        why = "인용구가 본문에 없음" if reply.get("supported") is True else "본문에서 근거를 못 찾음"
+        print(f"  {why}: {url}", file=sys.stderr)
+    if unreadable:
+        return web.check(claim, unreadable)
     return None
 
 
 def verify_claims(claims: list[Claim], ask, fetch=fetch_page, ask_web=None) -> list[Fact]:
-    facts = [check_claim(c, ask, fetch, ask_web) for c in claims[: settings.VERIFY_MAX_CLAIMS]]
-    return [f for f in facts if f is not None]
+    """주장을 차례로 확인. 충분히 모이면(VERIFY_ENOUGH_FACTS) 멈춘다. 주장마다 결과를 한 줄씩 남긴다."""
+    cached = PageCache(fetch)
+    web = WebBudget(ask_web, settings.VERIFY_MAX_WEB_CALLS)
+    facts = []
+    for i, claim in enumerate(claims[: settings.VERIFY_MAX_CLAIMS], 1):
+        fact = check_claim(claim, ask, cached, web) if claim.urls else web.check(claim, None)
+        mark = f"확인({fact.via})" if fact else "못 확인"
+        print(f"사실 {i}: {mark} — {claim.text[:60]}", file=sys.stderr)
+        if fact:
+            facts.append(fact)
+            if len(facts) >= settings.VERIFY_ENOUGH_FACTS:
+                break
+    return facts

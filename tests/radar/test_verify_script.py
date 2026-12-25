@@ -15,11 +15,13 @@ id: yt-a
 데모
 
 ## 확인할 사실
-- 새 모델이 무료로 공개됨 — https://openai.com/blog/x — 한국 사용 가능
-- 100만 토큰 문맥 — https://docs.example.com/a, https://docs.example.com/b
+- 새 모델이 무료로 공개됨 — https://openai.com/blog/new-model — 한국 사용 가능
+- 100만 토큰 문맥 — https://docs.example.com/guide/a, https://docs.example.com/guide/b
 - 주소 없는 주장
 """
-PAGE = "<html><script>var x=1</script><p>The new model is free for everyone starting today.</p></html>"
+FILLER = " Other release notes and details about the product." * 12
+PAGE = ("<html><script>var x=1</script><p>The new model is free for everyone starting today.</p>"
+        f"<p>{FILLER}</p></html>")
 
 
 def test_parse_json_reply_tolerates_fences_and_chatter():
@@ -34,14 +36,15 @@ def test_parse_json_reply_tolerates_fences_and_chatter():
 def test_parse_claims_reads_only_its_section():
     claims = verify.parse_claims(ANALYSIS)
     assert [c.text for c in claims] == ["새 모델이 무료로 공개됨", "100만 토큰 문맥", "주소 없는 주장"]
-    assert claims[0].urls == ("https://openai.com/blog/x",)
-    assert claims[1].urls == ("https://docs.example.com/a", "https://docs.example.com/b")
+    assert claims[0].urls == ("https://openai.com/blog/new-model",)
+    assert claims[1].urls == ("https://docs.example.com/guide/a", "https://docs.example.com/guide/b")
     assert claims[2].urls == ()
     assert verify.parse_claims("## 다른 절\n- x") == []
 
 
 def test_page_text_strips_scripts_and_tags():
-    assert verify.page_text(PAGE) == "The new model is free for everyone starting today."
+    assert verify.page_text(PAGE).startswith("The new model is free for everyone starting today. Other")
+    assert "var x" not in verify.page_text(PAGE)
 
 
 def test_quote_must_really_be_in_page():
@@ -52,11 +55,11 @@ def test_quote_must_really_be_in_page():
 
 
 def test_check_claim_rejects_hallucinated_quote_and_tries_next_url():
-    claim = verify.Claim("무료 공개", ("https://bad", "https://good"))
+    claim = verify.Claim("무료 공개", ("https://ex.com/blog/bad-post", "https://ex.com/blog/good-post"))
     replies = iter([{"supported": True, "quote": "made up sentence here"},
                     {"supported": True, "quote": "free for everyone starting today", "korea": ""}])
     fact = verify.check_claim(claim, ask=lambda s, u: next(replies), fetch=lambda url: verify.page_text(PAGE))
-    assert fact.url == "https://good"
+    assert fact.url == "https://ex.com/blog/good-post"
 
 
 def test_check_claim_survives_fetch_errors():
@@ -89,11 +92,11 @@ def test_parse_script_validates_shape_length_and_first_person():
 
 def test_render_script_matches_card_format():
     s = script.parse_script(GOOD, "")
-    facts = [verify.Fact("c", "https://openai.com/blog/x", "q", ""), verify.Fact("d", "https://openai.com/blog/x", "q", "")]
+    facts = [verify.Fact("c", "https://openai.com/blog/new-model", "q", ""), verify.Fact("d", "https://openai.com/blog/new-model", "q", "")]
     text = script.render_script(date(2026, 12, 22), {"id": "yt-a"}, s, facts, None, "")
     assert "basis: 공식 데모 기준" in text and "structure: 데모" in text
     assert text.count("\n---\n") >= 7  # 앞머리 끝 + 카드 사이 + 출처 앞
-    assert "(공식 데모 기준)" in text and text.count("출처: https://openai.com/blog/x") == 1
+    assert "(공식 데모 기준)" in text and text.count("출처: https://openai.com/blog/new-model") == 1
     with_shot = script.render_script(date(2026, 12, 22), {"id": "yt-a"}, s, facts, "out/2026-12-22/capture.png", "")
     assert "![](out/2026-12-22/capture.png)" in with_shot
 

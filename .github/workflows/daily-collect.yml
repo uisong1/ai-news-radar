@@ -21,7 +21,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: 오늘 이미 돌았으면 건너뛰기 (예약 실행만)
@@ -54,7 +54,8 @@ jobs:
         if: env.SKIP != '1'
         # 2026-12-19: Gemini 503·시간 초과로 이 단계가 20분을 넘겨 작업 전체가 취소되고 수집 노트까지 사라짐.
         # 이 단계만 끊고 아래 커밋은 돌게 한다. 대본이 없으면 맥 앱이 열릴 때 다시 만든다(daily-produce).
-        timeout-minutes: 15
+        # 12-23·25: 분석 8분 + 사실 확인(주소마다 다시 받기·Gemini 대신 읽기)로 15분 초과 → 25분, 새 후보는 12분 전까지만.
+        timeout-minutes: 25
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
