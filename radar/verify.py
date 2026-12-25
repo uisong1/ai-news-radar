@@ -190,7 +190,7 @@ def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | Non
         try:
             text = fetch(url)
         except Exception as exc:
-            print(f"[경고] 확인 실패 {url}: {exc}", file=sys.stderr)
+            print(f"[경고] 페이지 받기 실패 {url}: {exc}", file=sys.stderr)
             if unreadable is None and fetch_blocked(exc):
                 unreadable = url
             continue
@@ -201,7 +201,7 @@ def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | Non
         try:
             reply = ask(prompt, f"주장: {claim.text}\n\n페이지 본문:\n{text}")
         except Exception as exc:
-            print(f"[경고] 확인 실패 {url}: {exc}", file=sys.stderr)
+            print(f"[경고] 확인 모델 호출 실패 {url}: {exc}", file=sys.stderr)
             continue
         quote = str(reply.get("quote") or "")
         if reply.get("supported") is True and quote_in_page(quote, text):
