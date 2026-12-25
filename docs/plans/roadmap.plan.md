@@ -225,5 +225,7 @@
 
 **승인됨** 2026-12-14. 다음: P1(매일 수집)·P8(앱 뼈대) 세부 plan.
 
-- 2026-12-19: 매일 완성본 자동 만들기 plan 초안 → [daily-produce.plan.md](daily-produce.plan.md) (메모·승인 대기).
-- 2026-12-14: P8 뼈대 완료 → [p8-app.plan.md](p8-app.plan.md) (`dashboard/`, 게시 버튼은 시험용). P7 세부 plan 초안 → [p7-publish.plan.md](p7-publish.plan.md) (메모·승인 대기).
+- 2026-12-26: 12-21~25 대본 0편(사실 확인 0개) 원인 수정(PR 38~42, [verify-fallback.plan.md](verify-fallback.plan.md)). 12-26 영상 36.1초 완성, 게시는 사용자 확인 대기. 앱이 30분마다 새 수집을 받아 다시 시작.
+- 2026-12-21: P7 YouTube 실제 비공개 게시 성공(T3). 남은 P7: 틱톡·인스타·X 개발자 앱(사용자).
+- 2026-12-19: 매일 완성본 자동 만들기 plan 초안 → [daily-produce.plan.md](daily-produce.plan.md) (2026-12-19 승인, 구현됨).
+- 2026-12-14: P8 뼈대 완료 → [p8-app.plan.md](p8-app.plan.md) (`dashboard/`, 게시 버튼은 시험용). P7 세부 plan → [p7-publish.plan.md](p7-publish.plan.md) (2026-12-19 승인. 이전: 메모·승인 대기).

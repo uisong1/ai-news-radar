@@ -114,4 +114,4 @@ tests/motion/
   GEMINI_API_KEY=... python -m radar.motion 날짜          # 실제(기본 Gemini TTS, tts-voice.plan.md)
   cd video && npx remotion studio       # 브라우저에서 장면 미리보기·수정
   ```
-- 남은 것: M6(맥 렌더 시간), M7(P4 대본에 `**강조**`·`> 장면:`·`> 강조:` 넣기, 파이프라인 스레드), Google TTS 키.
+- ~~남은 것: M6, M7, Google TTS 키~~ → M6 ✅(2026-12-20 맥 약 2분), M7 ✅(PR 9), TTS는 Gemini로 바꿔 키 불필요(tts-voice.plan.md).
