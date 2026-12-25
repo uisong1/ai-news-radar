@@ -58,7 +58,7 @@ def test_gemini_fallback_rejects_other_domain_and_unsupported():
 
 def test_gemini_fallback_only_when_blocked_not_404_or_missing():
     from radar import verify
-    claim = verify.Claim("주장", ("https://openai.com/a",))
+    claim = verify.Claim("주장", ("https://openai.com/index/some-post/",))
     called = []
     ask_web = lambda s, u: called.append(1) or {}
     assert verify.check_claim(claim, _no_ask, _blocked_fetch(404), ask_web) is None
@@ -99,3 +99,75 @@ def test_checked_line_counts_by_method():
     facts = [verify.Fact("a", "u", "q", ""), verify.Fact("b", "u", "q", ""),
              verify.Fact("c", "u", "q", "", via=verify.VIA_GEMINI)]
     assert script.checked_line(facts) == "직접 대조 2, Gemini 확인 1"
+
+
+def test_listing_urls_go_to_gemini_without_fetch():
+    from radar import verify
+    assert verify.is_listing_url("https://openai.com/index/")
+    assert verify.is_listing_url("https://openai.com")
+    assert verify.is_listing_url("https://platform.openai.com/docs")
+    assert not verify.is_listing_url("https://openai.com/index/gpt-live-1-2/")
+    fetched = []
+    claim = verify.Claim("공개", ("https://openai.com/index/",))
+    ask_web = lambda s, u: {"supported": True, "quote": "Today we are releasing GPT-Live",
+                            "source_url": "https://openai.com/index/gpt-live/", "fact": "OpenAI가 GPT-Live를 공개했다"}
+    fact = verify.check_claim(claim, _no_ask, lambda u: fetched.append(u) or "", ask_web)
+    assert fetched == [] and fact.claim == "OpenAI가 GPT-Live를 공개했다"
+
+
+def test_short_js_page_counts_as_unreadable():
+    from radar import verify
+    claim = verify.Claim("공개", ("https://openai.com/index/gpt-live-1-2/",))
+    ask_web = lambda s, u: {"supported": True, "quote": "Today we are releasing GPT-Live",
+                            "source_url": "https://openai.com/index/gpt-live-1-2/"}
+    fact = verify.check_claim(claim, _no_ask, lambda u: "Loading…", ask_web)
+    assert fact is not None and fact.via == verify.VIA_GEMINI
+
+
+def test_claim_without_url_needs_official_site():
+    from radar import verify
+    claims = [verify.Claim("OpenAI가 Voyager를 발표했다", ())]
+    good = lambda s, u: {"supported": True, "quote": "Introducing OpenAI Voyager program",
+                         "source_url": "https://openai.com/index/voyager/"}
+    blog = lambda s, u: {"supported": True, "quote": "Introducing OpenAI Voyager program",
+                         "source_url": "https://someblog.com/voyager"}
+    assert len(verify.verify_claims(claims, _no_ask, lambda u: "", good)) == 1
+    assert verify.verify_claims(claims, _no_ask, lambda u: "", blog) == []
+    assert verify.verify_claims(claims, _no_ask, lambda u: "", None) == []
+
+
+def test_verify_claims_fetches_each_page_once_and_caps_gemini():
+    from radar import settings, verify
+    urls = ("https://hn.example/item/123456",)
+    claims = [verify.Claim(f"주장 {i}", urls) for i in range(8)]
+    fetched, web_calls = [], []
+
+    def fetch(u):
+        fetched.append(u)
+        raise TimeoutError("The read operation timed out")
+
+    def ask_web(s, u):
+        web_calls.append(u)
+        raise TimeoutError("slow")
+
+    assert verify.verify_claims(claims, _no_ask, fetch, ask_web) == []
+    assert len(fetched) == 1
+    assert len(web_calls) == 1  # 시간 초과 난 주소는 다시 부르지 않음
+    assert settings.VERIFY_MAX_WEB_CALLS >= 1
+
+
+def test_verify_claims_stops_when_enough():
+    from radar import settings, verify
+    claims = [verify.Claim(f"주장 {i}", ()) for i in range(8)]
+    calls = []
+    ask_web = lambda s, u: calls.append(1) or {"supported": True, "quote": "Official statement text here",
+                                               "source_url": "https://openai.com/index/x-post/"}
+    facts = verify.verify_claims(claims, _no_ask, lambda u: "", ask_web)
+    assert len(facts) == min(settings.VERIFY_ENOUGH_FACTS, settings.VERIFY_MAX_WEB_CALLS)
+
+
+def test_quota_hint_reads_429_body():
+    from radar import analyze
+    body = '{"error":{"details":[{"violations":[{"quotaMetric":"generate_content_input_token_count","quotaId":"InputTokensPerMinute"}]}]}}'
+    assert "quotaId=InputTokensPerMinute" in analyze.quota_hint(body)
+    assert analyze.quota_hint("") == "한도 정보 없음"

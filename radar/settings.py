@@ -58,6 +58,18 @@ VERIFY_MAX_CLAIMS = 8
 VERIFY_MAX_URLS = 3
 VERIFY_MAX_BYTES = 2_000_000
 VERIFY_MAX_CHARS = 30_000
+VERIFY_MIN_PAGE_CHARS = 500   # 이보다 짧으면 JS로 그리는 페이지로 보고 '못 읽음' 처리
+VERIFY_MAX_WEB_CALLS = 4      # 한 번에 Gemini 대신 읽기 최대 호출 수(한 번에 최대 3분)
+VERIFY_ENOUGH_FACTS = 4       # 이만큼 확인되면 남은 주장은 건너뜀
+LISTING_PATH_MAX_CHARS = 12   # 경로가 한 마디이고 이보다 짧으면(/index/, /docs) 목록·첫 화면으로 봄
+# 주장에 주소가 없을 때 Gemini 근거로 인정하는 공식 사이트(도메인 끝 두 마디). 회사 공식 블로그·문서만.
+OFFICIAL_SITES = frozenset({
+    "openai.com", "anthropic.com", "claude.com", "claude.ai", "blog.google", "deepmind.google", "google.dev",
+    "googleblog.com", "google.com", "meta.com", "microsoft.com", "nvidia.com", "mistral.ai", "x.ai",
+    "apple.com", "aboutamazon.com", "amazon.com", "huggingface.co", "github.blog", "deepseek.com",
+    "alibabacloud.com", "perplexity.ai", "cursor.com", "runwayml.com", "elevenlabs.io", "midjourney.com",
+    "stability.ai", "cohere.com", "samsung.com", "navercorp.com", "kakaocorp.com", "lgresearch.ai",
+})
 MIN_FACTS_FOR_SCRIPT = 2     # 확인된 사실이 이보다 적으면 대본을 만들지 않는다
 AVOID_RECENT_STRUCTURES = 2  # 직전 N편과 같은 구조 유형은 피한다
 
@@ -90,6 +102,7 @@ CROSS_POOL = 50                # 교차 화제는 1차 점수 상위 이 안에�
 CLASSIFY_POOL = 30             # Gemini 소재 분류에 넘길 개수
 CLASSIFY_KEEP = ("release", "howto")   # 도구 출시·업데이트, 사용법
 PRODUCE_MAX_TRIES = 3          # 대본 실패 시 차례로 시도할 후보 수
+PRODUCE_NEW_CANDIDATE_CUTOFF_S = 12 * 60  # 이 시간이 지나면 다음 후보를 시작하지 않음(Actions 단계 25분 안에)
 
 # 화제 다양화 (docs/plans/topic-diversity.plan.md, 2026-12-14 승인)
 MAX_PER_TOPIC = 2

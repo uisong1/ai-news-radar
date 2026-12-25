@@ -4,6 +4,7 @@ YouTube는 URL을 영상 그대로 넘기고, 그 밖의 글은 제목·링크·
 API: Gemini Interactions (POST /v1beta/interactions, 헤더 x-goog-api-key).
 """
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -76,6 +77,15 @@ def daily_quota_hit(code: int, body: str) -> bool:
     return code == 429 and DAILY_QUOTA_MARK in body
 
 
+_QUOTA_RE = re.compile(r'"(quotaId|quotaMetric|quotaValue)"\s*:\s*"([^"]+)"')
+
+
+def quota_hint(body: str) -> str:
+    """429 본문에서 어느 한도에 걸렸는지(분당 호출·분당 토큰 등)만 뽑는다."""
+    found = [f"{k}={v}" for k, v in _QUOTA_RE.findall(body or "")]
+    return ", ".join(dict.fromkeys(found)) or "한도 정보 없음"
+
+
 def _error_body(exc: urllib.error.HTTPError) -> str:
     try:
         return exc.read().decode("utf-8", "replace")[:2000]
@@ -118,8 +128,11 @@ def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep
             with urllib.request.urlopen(req, timeout=call_timeout(body)) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as exc:
-            if exc.code == 429 and daily_quota_hit(exc.code, _error_body(exc)):
+            body_text = _error_body(exc) if exc.code == 429 else ""
+            if exc.code == 429 and daily_quota_hit(exc.code, body_text):
                 raise QuotaExhausted("Gemini 하루 한도 초과(429, PerDay): 내일 다시 시도") from exc
+            if exc.code == 429:
+                print(f"[429] {quota_hint(body_text)}", file=sys.stderr)
             if exc.code not in RETRY_STATUSES or attempt == retries:
                 raise
             sleep(retry_wait(exc, attempt))

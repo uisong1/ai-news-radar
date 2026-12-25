@@ -172,3 +172,16 @@ def test_classify_fills_with_other_but_never_drama(monkeypatch):
                        {"id": "yt-c", "category": "other"}, {"id": "yt-d", "category": "other"}]}
     kept = classify.filter_on_topic(scored, "k", "m", ask=lambda s, u: reply)
     assert {s.item.item_id for s in kept} == {"yt-b", "yt-c", "yt-d"}
+
+
+def test_produce_stops_starting_new_candidates_after_cutoff(tmp_path, monkeypatch):
+    from radar import settings
+    day = date(2026, 12, 21)
+    _note(tmp_path, day)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    ticks = iter([0, settings.PRODUCE_NEW_CANDIDATE_CUTOFF_S + 1, settings.PRODUCE_NEW_CANDIDATE_CUTOFF_S + 1])
+    calls = []
+    args = SimpleNamespace(root=str(tmp_path), date=day.isoformat())
+    rc = cli.run_produce(args, make=lambda *a, **k: calls.append(1), analyze_fn=lambda *a: True,
+                         clock=lambda: next(ticks))
+    assert rc == 1 and len(calls) == 1

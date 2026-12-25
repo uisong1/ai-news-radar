@@ -10,6 +10,7 @@ YOUTUBE_API_KEY가 없으면 YouTube는 건너뛴다. X_BEARER_TOKEN, IG_USER_ID
 import argparse
 import os
 import sys
+import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -137,7 +138,7 @@ def run_analyze(args) -> int:
     return 0 if analyze_one(vault, day, row, key, model, args.force) else 1
 
 
-def run_produce(args, make=make_script, analyze_fn=analyze_one) -> int:
+def run_produce(args, make=make_script, analyze_fn=analyze_one, clock=time.monotonic) -> int:
     """선택된 글부터 순위대로 최대 PRODUCE_MAX_TRIES개: 분석 → 사실 확인·대본. 처음 성공한 글을 선택으로 남긴다."""
     key = _env("GEMINI_API_KEY")
     if not key:
@@ -153,7 +154,11 @@ def run_produce(args, make=make_script, analyze_fn=analyze_one) -> int:
     model = _env("GEMINI_MODEL") or settings.GEMINI_MODEL
     rows = {r.get("id"): r for r in parse_rows(text)}
     tries = 1 if getattr(args, "only_selected", False) else settings.PRODUCE_MAX_TRIES
-    for item_id in candidate_ids(text, tries):
+    started = clock()
+    for n, item_id in enumerate(candidate_ids(text, tries)):
+        if n and clock() - started > settings.PRODUCE_NEW_CANDIDATE_CUTOFF_S:
+            print(f"[중단] {int(clock() - started) // 60}분이 지나 다음 후보는 시작하지 않습니다.", file=sys.stderr)
+            break
         print(f"후보 {item_id} 시도")
         if not analyze_fn(vault, day, rows[item_id], key, model):
             continue
@@ -167,7 +172,7 @@ def run_produce(args, make=make_script, analyze_fn=analyze_one) -> int:
         note.write_text(with_selection(note.read_text(encoding="utf-8"), item_id), encoding="utf-8")
         print(f"저장: {path} (선택: {item_id})")
         return 0
-    print(f"[중단] 후보 {tries}개 모두 대본을 만들지 못했습니다.", file=sys.stderr)
+    print("[중단] 시도한 후보 모두 대본을 만들지 못했습니다.", file=sys.stderr)
     return 1
 
 
