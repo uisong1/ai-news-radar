@@ -13,12 +13,60 @@ from pathlib import Path
 
 HOST = "127.0.0.1"  # 맥 로컬 전용. 밖에서 접속 못 하게 고정.
 PULLED_FLAG = "RADAR_DASHBOARD_PULLED"
+WATCH_INTERVAL_SEC = 30 * 60  # 앱을 며칠 켜 둬도 새 수집·새 코드를 받게(12-24·25는 앱이 켜진 채라 아무것도 안 만듦)
 
 
 def _git_head(root: Path) -> str:
     res = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                          capture_output=True, text=True, timeout=10)
     return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def _restart() -> None:
+    os.environ[PULLED_FLAG] = "1"
+    os.execv(sys.executable, [sys.executable, "-m", "dashboard", *sys.argv[1:]])
+
+
+def _git_pull(root: Path) -> bool:
+    """git pull --ff-only. HEAD가 바뀌었으면 True."""
+    before = _git_head(root)
+    try:
+        res = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "--quiet"],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"git pull 실패: {exc}")
+        return False
+    if res.returncode != 0:
+        print(f"git pull 실패: {res.stderr.strip()[:300]}")
+        return False
+    return _git_head(root) != before
+
+
+def any_making(root: Path) -> bool:
+    """어느 날짜든 완성본을 만드는 중인지(잠금 파일)."""
+    out = root / "out"
+    return out.is_dir() and any(out.glob("*/.making"))
+
+
+def watch_once(root: Path, pull=_git_pull, restart=_restart) -> str:
+    """주기 점검 한 번: 만드는 중이면 건너뛰고, 아니면 pull해서 바뀌었으면 다시 시작(시작할 때 오늘 것을 만든다)."""
+    if any_making(root):
+        return "making"
+    if pull(root):
+        print("새 수집·코드를 받아서 다시 시작해요")
+        restart()
+        return "restarted"
+    return "same"
+
+
+def _watch_forever(root: Path) -> None:
+    import time
+    while True:
+        time.sleep(WATCH_INTERVAL_SEC)
+        try:
+            watch_once(root)
+        except Exception as exc:  # 점검이 실패해도 앱은 계속
+            print(f"주기 점검 실패: {exc}")
 
 
 def _pull_and_restart_if_changed(root: Path) -> None:
@@ -36,8 +84,7 @@ def _pull_and_restart_if_changed(root: Path) -> None:
         return
     if _git_head(root) != before:
         print("새 코드를 받아서 다시 시작해요")
-        os.environ[PULLED_FLAG] = "1"
-        os.execv(sys.executable, [sys.executable, "-m", "dashboard", *sys.argv[1:]])
+        _restart()
 
 
 def _prepare_latest(root: Path) -> None:
@@ -86,6 +133,9 @@ def main() -> None:
 
     if not args.sample and not args.no_make:
         _prepare_latest(root.resolve())
+        if (root / ".git").exists():
+            import threading
+            threading.Thread(target=_watch_forever, args=(root.resolve(),), daemon=True).start()
     print(f"대시보드: http://{HOST}:{args.port}  (데이터: {root.resolve()})")
     uvicorn.run(create_app(root), host=HOST, port=args.port, log_level="warning")
 
