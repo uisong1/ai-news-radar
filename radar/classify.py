@@ -44,7 +44,16 @@ def keep_on_topic(scored: list[Scored], categories: dict[str, str], want: int = 
     return [s for s in scored if id(s) in kept]
 
 
+DISCUSSION_PREFIXES = ("ask hn:", "tell hn:")
+
+
+def is_discussion(title: str) -> bool:
+    """질문·잡담 글(Ask HN 등). 도구 출시·사용법이 아니라 사실 확인할 공식 출처가 없다."""
+    return (title or "").strip().lower().startswith(DISCUSSION_PREFIXES)
+
+
 def filter_on_topic(scored: list[Scored], key: str, model: str, ask=None) -> list[Scored]:
+    scored = [s for s in scored if not is_discussion(s.item.title)]
     pool = scored[: settings.CLASSIFY_POOL]
     if not key or not pool:
         return scored
@@ -52,7 +61,7 @@ def filter_on_topic(scored: list[Scored], key: str, model: str, ask=None) -> lis
     try:
         reply = ask(PROMPT_PATH.read_text(encoding="utf-8"), build_user_text(pool))
     except Exception as exc:
-        print(f"[경고] 소재 분류 실패, 거르지 않고 진행: {type(exc).__name__}", file=sys.stderr)
+        print(f"[경고] 소재 분류 실패, 거르지 않고 진행: {type(exc).__name__}: {exc}", file=sys.stderr)
         return scored
     categories = parse_categories(reply, {s.item.item_id for s in pool})
     kept = keep_on_topic(pool, categories, settings.TOP_N)
