@@ -146,3 +146,11 @@ def test_make_script_stops_when_too_few_facts(tmp_path):
 def test_emphasis_marks_do_not_count_toward_card_length():
     card = "**" + "가" * 58 + "**"   # 표시 빼면 58자
     assert script.parse_script({**GOOD, "cards": [card] + GOOD["cards"][1:]}, "").cards[0] == card
+
+
+def test_basis_says_official_only_for_official_sites():
+    facts_official = [verify.Fact("a", "https://openai.com/index/x/", "q", "")]
+    facts_blog = [verify.Fact("a", "https://www.adriankrebs.ch/hn-lab-sentiment/", "q", "")]
+    assert script.basis_for(facts_official, "") == script.BASIS_DEMO
+    assert script.basis_for(facts_blog, "") == script.BASIS_SOURCE
+    assert script.basis_for(facts_blog, "써 봤어요") == script.BASIS_HUMAN

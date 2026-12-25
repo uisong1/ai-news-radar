@@ -9,13 +9,21 @@ from datetime import date
 from pathlib import Path
 
 from radar import settings
-from radar.verify import VIA_DIRECT, Fact
+from radar.verify import VIA_DIRECT, Fact, site_of
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "script.md"
 CARD_COUNT = 6
 MAX_CARD_CHARS = 60
 BASIS_DEMO = "공식 데모 기준"
 BASIS_HUMAN = "사람 경험 포함"
+BASIS_SOURCE = "출처 글 기준"   # 근거가 회사 공식 사이트가 아닐 때(개인 블로그 등). "공식"이라 쓰지 않는다
+
+
+def basis_for(facts: list[Fact], human_line: str) -> str:
+    if human_line.strip():
+        return BASIS_HUMAN
+    official = facts and all(site_of(f.url) in settings.OFFICIAL_SITES for f in facts)
+    return BASIS_DEMO if official else BASIS_SOURCE
 FIRST_PERSON_RE = re.compile(r"(직접\s*(써|사용해)\s*(봤|보니|본)|제가\s*(써|해)\s*(보|봤)|써\s*보니)")
 
 
@@ -59,7 +67,7 @@ def parse_script(data: dict, human_line: str) -> Script:
 
 def render_script(day: date, row: dict, script: Script, facts: list[Fact], screenshot: str | None,
                   human_line: str) -> str:
-    basis = BASIS_HUMAN if human_line.strip() else BASIS_DEMO
+    basis = basis_for(facts, human_line)
     front = ["---", f"date: {day.isoformat()}", f"id: {row.get('id', '')}", f"structure: {script.structure}",
              f'title: "{script.title.replace(chr(34), chr(39))}"', f"basis: {basis}", f"checked: {checked_line(facts)}", "---"]
     blocks = []
