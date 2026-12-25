@@ -13,7 +13,7 @@ from typing import Callable, Sequence
 
 MAX_CARDS = 7
 POLICY_CARD = 5
-BASIS_NOTES = ("공식 데모 기준", "사람 경험 포함")
+BASIS_NOTES = ("공식 데모 기준", "사람 경험 포함", "출처 글 기준")
 
 Measure = Callable[[str], float]
 
