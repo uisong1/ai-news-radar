@@ -22,7 +22,7 @@ from radar.cards.layout import Card, check_policy, parse_script
 from radar.video import tts
 from radar.video.audio import concat_wavs
 from radar.video.build_video import PRONUNCIATION
-from radar.video.package import build_captions, render_captions
+from radar.video.package import build_captions, render_captions, write_captions
 from radar.video.timing import (CARD_PAD_SEC, Cue, apply_pronunciation, length_warning,
                                 parse_pronunciation, split_caption, to_srt)
 
@@ -101,9 +101,7 @@ def build(root: Path, day: str, provider: str, video_dir: Path) -> Path:
 
     _render(video_dir, props_path.resolve(), (out_dir / "video_9x16.mp4").resolve())
 
-    captions = out_dir / "captions.md"
-    target = captions if not captions.exists() else out_dir / "captions.draft.md"
-    target.write_text(render_captions(build_captions(script)), encoding="utf-8")
+    write_captions(out_dir, render_captions(build_captions(script)))
     notes = [f"engine: remotion v2", f"tts: {provider}", f"length: {total:.1f}s",
              "scenes: " + ", ".join(s["type"] for s in props["scenes"])]
     if provider == "silent":

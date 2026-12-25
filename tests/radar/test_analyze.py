@@ -216,3 +216,21 @@ def test_call_gemini_retries_without_resolution_on_400(monkeypatch):
     assert analyze.call_gemini(body, "k", sleep=lambda s: None) == {"outputs": [{"text": "ok"}]}
     assert len(sent) == 2 and "resolution" not in sent[1]["input"][1]
     assert analyze.without_resolution({"input": [{"type": "text"}]}) is None
+
+
+def test_many_429_in_a_row_stops_as_quota(monkeypatch):
+    import urllib.error
+    monkeypatch.setattr(analyze, "_consecutive_429", [0])
+
+    def fake_urlopen(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, None)
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    body = analyze.request_body("P", "C", "m", None)
+    import pytest
+    with pytest.raises(analyze.QuotaExhausted):
+        for _ in range(5):
+            try:
+                analyze.call_gemini(body, "k", sleep=lambda s: None)
+            except urllib.error.HTTPError:
+                pass
+    assert analyze._consecutive_429[0] >= analyze.MAX_CONSECUTIVE_429

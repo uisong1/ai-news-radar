@@ -18,7 +18,7 @@ from radar.cards.style import FONT_DIR
 from . import tts
 from .audio import concat_wavs
 from .ffmpeg_cmd import concat_list, video_cmd
-from .package import build_captions, render_captions
+from .package import build_captions, render_captions, write_captions
 from .timing import (CARD_PAD_SEC, apply_pronunciation, build_timeline, card_cues,
                      length_warning, parse_pronunciation, to_srt)
 
@@ -58,10 +58,7 @@ def build_video(root: Path, day: str, provider: str) -> Path:
     except (OSError, subprocess.CalledProcessError) as exc:
         raise RuntimeError(f"ffmpeg 실패(맥은 brew install ffmpeg): {exc}") from exc
 
-    captions = out_dir / "captions.md"
-    # 앱에서 고친 캡션을 덮어쓰지 않는다. 이미 있으면 초안은 따로 둔다.
-    target = captions if not captions.exists() else out_dir / "captions.draft.md"
-    target.write_text(render_captions(build_captions(script)), encoding="utf-8")
+    write_captions(out_dir, render_captions(build_captions(script)))
 
     notes = [f"tts: {provider}", f"length: {total:.1f}s"]
     if provider == "silent":

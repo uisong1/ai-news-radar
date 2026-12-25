@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from urllib.parse import urlparse
 
 from radar.cards.layout import Script, strip_marks
@@ -75,3 +76,17 @@ def _clip(platform: str, text: str) -> str:
 
 def render_captions(caps: dict[str, str]) -> str:
     return "\n".join(f"## {p}\n\n{caps.get(p, '').strip()}\n" for p in PLATFORMS)
+
+
+def write_captions(out_dir: Path, text: str) -> Path:
+    """캡션 저장. 사람이 앱에서 고친 captions.md는 덮어쓰지 않고 captions.draft.md에 둔다.
+    지난번 자동으로 쓴 그대로(captions.auto.md와 같음)면 새 내용으로 바꾼다(대본이 바뀌었는데 옛 캡션이 남지 않게)."""
+    captions, auto = out_dir / "captions.md", out_dir / "captions.auto.md"
+    untouched = captions.exists() and auto.exists() and captions.read_text(encoding="utf-8") == auto.read_text(encoding="utf-8")
+    if captions.exists() and not untouched:
+        target = out_dir / "captions.draft.md"
+        target.write_text(text, encoding="utf-8")
+        return target
+    captions.write_text(text, encoding="utf-8")
+    auto.write_text(text, encoding="utf-8")
+    return captions

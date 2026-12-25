@@ -170,4 +170,23 @@ def test_quota_hint_reads_429_body():
     from radar import analyze
     body = '{"error":{"details":[{"violations":[{"quotaMetric":"generate_content_input_token_count","quotaId":"InputTokensPerMinute"}]}]}}'
     assert "quotaId=InputTokensPerMinute" in analyze.quota_hint(body)
-    assert analyze.quota_hint("") == "한도 정보 없음"
+    assert analyze.quota_hint("") == "한도 정보 없음(본문 없음)"
+    assert "RESOURCE_EXHAUSTED" in analyze.quota_hint("{\"error\": {\"status\": \"RESOURCE_EXHAUSTED\"}}")
+
+
+def test_claims_on_same_page_are_checked_in_one_call():
+    from radar import verify
+    page = "Today we launch the tracker. Labs are rated negatively overall. " + "Filler text here. " * 40
+    url = "https://www.adriankrebs.ch/hn-lab-sentiment/"
+    claims = [verify.Claim("트래커 공개", (url,)), verify.Claim("연구소 평가는 부정적", (url,)),
+              verify.Claim("없는 내용", (url,))]
+    calls = []
+
+    def ask(system, user):
+        calls.append(user)
+        return {"results": [{"n": 1, "supported": True, "quote": "Today we launch the tracker"},
+                            {"n": 2, "supported": True, "quote": "Labs are rated negatively overall"},
+                            {"n": 3, "supported": False, "quote": ""}]}
+    facts = verify.verify_claims(claims, ask, lambda u: page, None)
+    assert [f.claim for f in facts] == ["트래커 공개", "연구소 평가는 부정적"]
+    assert len(calls) == 1
