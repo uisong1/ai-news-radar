@@ -161,4 +161,4 @@ tests/test_timing.py test_subtitles.py test_ffmpeg_cmd.py test_package.py
   RADAR_TTS=silent python -m radar.video 2026-12-21 --root dashboard/sample   # 무음 미리보기
   RADAR_TTS=google GOOGLE_TTS_API_KEY=... python -m radar.video 날짜          # 실제
   ```
-- 남은 것: A-7·B-8(시험 3편과 시간 기록), Google TTS 키 발급(사용자), 맥에서 실제 음성으로 1편.
+- 남은 것: A-7·B-8(시험 3편과 시간 기록). ~~Google TTS 키~~(Gemini TTS로 바꿈), ~~맥에서 실제 음성 1편~~ ✅ 12-20(26.8초)·12-26(36.1초).

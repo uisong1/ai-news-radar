@@ -78,8 +78,8 @@ tests/dashboard/test_vault.py test_paths.py test_app.py
 | T3 | FastAPI 라우트, 템플릿, 스타일 | 완료 |
 | T4 | 예시 데이터, `--sample` 실행 | 완료 |
 | T5 | TestClient 스모크 테스트, 브라우저 화면 확인 | 완료 |
-| T6 | P1 결과물이 나오면 실제 `vault/`로 연결 확인 | 남음(P1 뒤) |
-| T7 | P7 붙이기: 시험 게시 → 실제 업로드 | 남음(P7 plan 뒤) |
+| T6 ✅ | P1 결과물이 나오면 실제 `vault/`로 연결 확인 | 2026-12-20 맥에서 실제 vault로 사용 중 |
+| T7 ✅ | P7 붙이기: 시험 게시 → 실제 업로드 | 2026-12-21 03:14 YouTube 비공개 실제 게시 |
 
 ## 6. 실행
 
