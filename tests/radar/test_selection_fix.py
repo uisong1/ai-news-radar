@@ -185,3 +185,17 @@ def test_produce_stops_starting_new_candidates_after_cutoff(tmp_path, monkeypatc
     rc = cli.run_produce(args, make=lambda *a, **k: calls.append(1), analyze_fn=lambda *a: True,
                          clock=lambda: next(ticks))
     assert rc == 1 and len(calls) == 1
+
+
+def test_filter_on_topic_drops_ask_hn_even_when_classify_fails():
+    from radar.classify import filter_on_topic, is_discussion
+    from radar.score import score_items
+    items = [make(raw_id="a", title="Ask HN: Where did you move to from Claude Code"),
+             make(raw_id="b", title="Introducing Claude X")]
+    scored = score_items(items, NOW)
+
+    def boom(s, u):
+        raise TimeoutError("slow")
+    kept = filter_on_topic(scored, "k", "m", ask=boom)
+    assert [s.item.title for s in kept] == ["Introducing Claude X"]
+    assert is_discussion("tell hn: x") and not is_discussion("Show HN: my tool")
