@@ -32,3 +32,15 @@ def test_no_restart_when_nothing_new_or_already_restarted(tmp_path, monkeypatch)
     monkeypatch.setenv(main_mod.PULLED_FLAG, "1")
     main_mod._pull_and_restart_if_changed(tmp_path)  # 다시 시작한 뒤엔 pull 안 함(무한 반복 방지)
     assert execs == []
+
+
+def test_watch_once_restarts_only_when_new_and_idle(tmp_path):
+    restarts = []
+    assert main_mod.watch_once(tmp_path, pull=lambda r: False, restart=lambda: restarts.append(1)) == "same"
+    assert main_mod.watch_once(tmp_path, pull=lambda r: True, restart=lambda: restarts.append(1)) == "restarted"
+    (tmp_path / "out" / "2026-12-26").mkdir(parents=True)
+    (tmp_path / "out" / "2026-12-26" / ".making").write_text("1/3 대본")
+    pulled = []
+    assert main_mod.watch_once(tmp_path, pull=lambda r: pulled.append(1) or True,
+                               restart=lambda: restarts.append(1)) == "making"
+    assert restarts == [1] and pulled == []
