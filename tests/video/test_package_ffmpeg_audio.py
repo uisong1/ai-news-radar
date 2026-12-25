@@ -100,3 +100,13 @@ def test_google_synthesize_mocked(monkeypatch, tmp_path):
 def test_silent_provider_estimates_length(tmp_path):
     secs = tts.synthesize("가" * 70, tmp_path / "s.wav", "silent")
     assert secs == pytest.approx(10.0, abs=0.01)
+
+
+def test_write_captions_keeps_human_edits_but_refreshes_untouched(tmp_path):
+    from radar.video.package import write_captions
+    assert write_captions(tmp_path, "v1").name == "captions.md"
+    assert write_captions(tmp_path, "v2").name == "captions.md"          # 사람이 안 고침 → 새 내용
+    assert (tmp_path / "captions.md").read_text(encoding="utf-8") == "v2"
+    (tmp_path / "captions.md").write_text("사람이 고침", encoding="utf-8")
+    assert write_captions(tmp_path, "v3").name == "captions.draft.md"
+    assert (tmp_path / "captions.md").read_text(encoding="utf-8") == "사람이 고침"

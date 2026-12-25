@@ -16,6 +16,7 @@ from pathlib import Path
 from radar import settings
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "verify.md"
+BATCH_PROMPT_PATH = Path(__file__).parent / "prompts" / "verify_batch.md"
 WEB_PROMPT_PATH = Path(__file__).parent / "prompts" / "verify_web.md"
 VIA_DIRECT = "직접 대조"
 VIA_GEMINI = "Gemini 확인"
@@ -176,7 +177,40 @@ class WebBudget:
             return None
 
 
-def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | None:
+def batch_replies(claims: list[Claim], ask, fetch) -> dict[tuple[str, str], dict]:
+    """같은 페이지를 가리키는 주장이 2개 이상이면 그 페이지를 한 번에 확인(Gemini 호출 수 줄이기, 무료 한도 429 대응).
+    돌려주는 것: (주장, 주소) → 그 주장에 대한 답. 실패한 페이지는 빠지고, 그 주장들은 하나씩 확인으로 넘어간다."""
+    by_url: dict[str, list[Claim]] = {}
+    for c in claims:
+        for url in c.urls[: settings.VERIFY_MAX_URLS]:
+            if not is_listing_url(url):
+                by_url.setdefault(url, []).append(c)
+    out: dict[tuple[str, str], dict] = {}
+    prompt = BATCH_PROMPT_PATH.read_text(encoding="utf-8")
+    for url, group in by_url.items():
+        if len(group) < 2:
+            continue
+        try:
+            text = fetch(url)
+        except Exception:
+            continue  # 하나씩 확인에서 다시 기록·처리
+        if len(text) < settings.VERIFY_MIN_PAGE_CHARS:
+            continue
+        listed = "\n".join(f"{i}. {c.text}" for i, c in enumerate(group, 1))
+        try:
+            reply = ask(prompt, f"주장:\n{listed}\n\n페이지 본문:\n{text}")
+        except Exception as exc:
+            print(f"[경고] 확인 모델 호출 실패(묶음) {url}: {exc}", file=sys.stderr)
+            continue
+        rows = reply.get("results") if isinstance(reply, dict) else None
+        for row in rows if isinstance(rows, list) else []:
+            n = row.get("n") if isinstance(row, dict) else None
+            if isinstance(n, int) and 1 <= n <= len(group):
+                out[(group[n - 1].text, url)] = row
+    return out
+
+
+def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None, replies=None) -> Fact | None:
     """주장의 링크를 차례로 열어, 인용구가 본문에 그대로 있는 첫 근거를 돌려준다.
     직접 못 읽은 링크(막힘·시간 초과·본문이 거의 빈 JS 페이지)가 있었고 근거를 못 찾았으면, 그 링크 하나만 Gemini에 맡긴다."""
     web = ask_web if isinstance(ask_web, WebBudget) else WebBudget(ask_web, 1)
@@ -199,7 +233,7 @@ def check_claim(claim: Claim, ask, fetch=fetch_page, ask_web=None) -> Fact | Non
             unreadable = unreadable or url
             continue
         try:
-            reply = ask(prompt, f"주장: {claim.text}\n\n페이지 본문:\n{text}")
+            reply = (replies or {}).get((claim.text, url)) or ask(prompt, f"주장: {claim.text}\n\n페이지 본문:\n{text}")
         except Exception as exc:
             print(f"[경고] 확인 모델 호출 실패 {url}: {exc}", file=sys.stderr)
             continue
@@ -217,9 +251,11 @@ def verify_claims(claims: list[Claim], ask, fetch=fetch_page, ask_web=None) -> l
     """주장을 차례로 확인. 충분히 모이면(VERIFY_ENOUGH_FACTS) 멈춘다. 주장마다 결과를 한 줄씩 남긴다."""
     cached = PageCache(fetch)
     web = WebBudget(ask_web, settings.VERIFY_MAX_WEB_CALLS)
+    todo = claims[: settings.VERIFY_MAX_CLAIMS]
+    replies = batch_replies(todo, ask, cached)
     facts = []
-    for i, claim in enumerate(claims[: settings.VERIFY_MAX_CLAIMS], 1):
-        fact = check_claim(claim, ask, cached, web) if claim.urls else web.check(claim, None)
+    for i, claim in enumerate(todo, 1):
+        fact = check_claim(claim, ask, cached, web, replies) if claim.urls else web.check(claim, None)
         mark = f"확인({fact.via})" if fact else "못 확인"
         print(f"사실 {i}: {mark} — {claim.text[:60]}", file=sys.stderr)
         if fact:
