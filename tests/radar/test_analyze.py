@@ -16,7 +16,7 @@ ROW = {"id": "yt-v1", "플랫폼": "YouTube", "제목": 'New "AI" tool', "링크
 def test_request_body_adds_video_only_for_youtube():
     body = analyze.request_body("P", "C", "m", "https://www.youtube.com/watch?v=v1")
     assert body["model"] == "m" and body["system_instruction"] == "P"
-    assert body["input"][1] == {"type": "video", "uri": "https://www.youtube.com/watch?v=v1"}
+    assert body["input"][1] == {"type": "video", "uri": "https://www.youtube.com/watch?v=v1", "resolution": "low"}
     assert len(analyze.request_body("P", "C", "m", None)["input"]) == 1
 
 
@@ -196,3 +196,23 @@ def test_video_calls_wait_longer():
     text = analyze.request_body("P", "C", "m", None)
     assert analyze.call_timeout(video) == settings.VIDEO_ANALYSIS_TIMEOUT > analyze.call_timeout(text)
     assert analyze.call_timeout({}) == settings.ANALYSIS_TIMEOUT
+
+
+def test_call_gemini_retries_without_resolution_on_400(monkeypatch):
+    import io
+    import json as _json
+    import urllib.error
+    sent = []
+
+    def fake_urlopen(req, timeout):
+        body = _json.loads(req.data)
+        sent.append(body)
+        if "resolution" in body["input"][1]:
+            raise urllib.error.HTTPError(req.full_url, 400, "bad", {}, io.BytesIO(b"{}"))
+        return io.BytesIO(b'{"outputs": [{"text": "ok"}]}')
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", fake_urlopen)
+    body = analyze.request_body("P", "C", "m", "https://www.youtube.com/watch?v=v1")
+    assert analyze.call_gemini(body, "k", sleep=lambda s: None) == {"outputs": [{"text": "ok"}]}
+    assert len(sent) == 2 and "resolution" not in sent[1]["input"][1]
+    assert analyze.without_resolution({"input": [{"type": "text"}]}) is None
