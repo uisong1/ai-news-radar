@@ -50,6 +50,7 @@ USER_AGENT = "ai-news-radar/0.1 (personal research script)"
 # ④ 분석 (Gemini)
 GEMINI_MODEL = "gemini-3.8-flash"    # 환경 변수 GEMINI_MODEL로 바꿀 수 있음
 ANALYSIS_TIMEOUT = 180
+VIDEO_RESOLUTION = "low"  # 영상 입력 해상도(low/medium/high/""=기본). 구조 분석엔 low로 충분, 토큰 약 1/3
 VIDEO_ANALYSIS_TIMEOUT = 480  # YouTube 영상을 보는 호출은 몇 분 걸림(12-21 맥에서 180초 초과)
 ANALYSIS_MAX_COMMENTS = 20
 

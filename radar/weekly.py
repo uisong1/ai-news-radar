@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from radar import settings
+from radar import analyze
 from radar.analyze import QuotaExhausted, call_gemini, extract_text
 from radar.item import Item
 from radar.net import get_json
@@ -58,7 +59,7 @@ def collect_groups(key: str, now: datetime, fetch=get_json) -> dict[str, list[It
 
 def analyze_video(item: Item, key: str, model: str, call=call_gemini) -> str:
     body = {"model": model, "system_instruction": (PROMPTS / "weekly_item.md").read_text(encoding="utf-8"),
-            "input": [{"type": "text", "text": f"제목: {item.title}"}, {"type": "video", "uri": item.url}]}
+            "input": [{"type": "text", "text": f"제목: {item.title}"}, analyze.video_part(item.url)]}
     return extract_text(call(body, key)).strip()
 
 

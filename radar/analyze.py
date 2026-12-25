@@ -43,10 +43,27 @@ def build_context(row: dict[str, str], comments: list[str], article: str = "") -
     return "\n".join(lines)
 
 
+def video_part(url: str) -> dict:
+    """YouTube 영상 입력. 낮은 해상도(프레임당 66토큰, 기본의 약 1/3)로 분당 토큰 한도(429)와 시간 초과를 줄인다."""
+    part = {"type": "video", "uri": url}
+    if settings.VIDEO_RESOLUTION:
+        part["resolution"] = settings.VIDEO_RESOLUTION
+    return part
+
+
+def without_resolution(body: dict) -> dict | None:
+    """영상 부분에서 resolution을 뺀 새 요청. 뺄 게 없으면 None (서버가 400으로 거절할 때 한 번 더 시도용)."""
+    parts = body.get("input") or []
+    if not any(isinstance(p, dict) and "resolution" in p for p in parts):
+        return None
+    return {**body, "input": [{k: v for k, v in p.items() if k != "resolution"} if isinstance(p, dict) else p
+                              for p in parts]}
+
+
 def request_body(prompt: str, context: str, model: str, video_url: str | None) -> dict:
     parts: list[dict] = [{"type": "text", "text": context}]
     if video_url:
-        parts.append({"type": "video", "uri": video_url})
+        parts.append(video_part(video_url))
     return {"model": model, "system_instruction": prompt, "input": parts}
 
 
@@ -133,6 +150,9 @@ def call_gemini(body: dict, key: str, retries: int = len(BACKOFF_SECONDS), sleep
                 raise QuotaExhausted("Gemini 하루 한도 초과(429, PerDay): 내일 다시 시도") from exc
             if exc.code == 429:
                 print(f"[429] {quota_hint(body_text)}", file=sys.stderr)
+            if exc.code == 400 and (plain := without_resolution(body)) is not None:
+                print("[경고] 영상 해상도 지정을 거절함(400): 해상도 없이 다시 시도", file=sys.stderr)
+                return call_gemini(plain, key, retries, sleep, clock)
             if exc.code not in RETRY_STATUSES or attempt == retries:
                 raise
             sleep(retry_wait(exc, attempt))
